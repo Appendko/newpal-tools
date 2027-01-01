@@ -24,7 +24,7 @@ Nothing here has been checked through a whole playthrough yet. Found a mistake? 
 | 0x50B800 | 0x53D064 | map number |
 | 0x50D170 | 0x53A5FC | index i of the character you control. Steam: 0x53CAB0 always held the same number |
 | 0x51EDFC | 0x53E8CC | map objects, 0x48 bytes each: X, Y in pixels as uint16 at this address + 0x48*i. Tile = pixel / 16 |
-| 0x50D17C | 0x56F7A8 | story flags, 0x800 bytes; flag n = byte n/8, bit n%8. 3002 / 3003 = 驅魔香 / 十里香 burns |
+| 0x50D17C | 0x56F7A8 | story flags, 0x800 bytes; flag n = byte n/8, bit n%8. 3002 / 3003 = 驅魔香 / 十里香 works (3003 stays on after the time is up, see `FINDINGS.md`) |
 | 0x56AB80 | 0x56F334 | incense: time left, 30 per second, 0 or less = none |
 | 0x519DD8 | 0x53A600 | milliseconds per frame, normally 35. Writing a bigger number slows the game down (70 = half speed) |
 | 0x51CCF8 | 0x53A61C | 1 = double walking speed (R key) |

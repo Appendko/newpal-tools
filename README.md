@@ -3,6 +3,7 @@
 Memory addresses for people who make tools for the game: practice helpers, stream overlays, autosplitters, or programs that let an LLM play.
 
 - **`ADDRESSES.md`**: the addresses, DVD (2004) and Steam (2021) version side by side. Only addresses confirmed in the running game.
+- **`FINDINGS.md`**: how items and incense behave, seen in the running DVD version.
 - **`check.py`**: prints money, map, position, party and bag of the running game, so you can compare them with your screen. Needs Windows and Python 3 (64-bit), nothing else. It only reads.
 
 Start the game, then: `python check.py`
