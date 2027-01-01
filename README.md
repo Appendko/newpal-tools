@@ -1,0 +1,12 @@
+# newpal-tools: 新仙劍奇俠傳 (New PAL)
+
+Memory addresses for people who make tools for the game: practice helpers, stream overlays, autosplitters, or programs that let an LLM play.
+
+- **`ADDRESSES.md`**: the addresses, DVD (2004) and Steam (2021) version side by side. Only addresses confirmed in the running game.
+- **`check.py`**: prints money, map, position, party and bag of the running game, so you can compare them with your screen. Needs Windows and Python 3 (64-bit), nothing else. It only reads.
+
+Start the game, then: `python check.py`
+
+**Is a number wrong?** Please open an issue with your game version (size of the program file), what you read and what the screen showed. Correct information matters most here.
+
+This is a fan project, not connected with the makers of the game. It contains no game files. The license covers only the text and code here, not the game. Please ask your community before using tools in a speedrun.
