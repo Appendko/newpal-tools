@@ -47,6 +47,7 @@ def main():
     print(name, 'loaded at', hex(m[0]))
     for key in ('money', 'map', 'tile', 'page', 'row', 'enemies'): print(f'{key:8}', r[key])
     for p in r['party']: print('person   %s  HP %s / %s  MP %s / %s' % p)
+    print('         (people missing? open the menu once, then run this again)')
     print('bag     ', len(r['bag']), 'kinds:', r['bag'])
 
 if __name__ == '__main__': main()

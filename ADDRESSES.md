@@ -7,8 +7,8 @@ For tools that read the game: practice helpers, overlays, autosplitters, program
 | Program | `Palgame.exe`, 1,318,912 bytes, 2004 | `NewPAL_Release.exe`, 1,429,504 bytes, 2021 |
 | Loaded at | always 0x400000 | a changing place. Real address = address below - 0x400000 + where Windows loaded the program |
 
-**What is listed.** Only addresses confirmed in the running game. An empty cell means: not confirmed for that version.
-- **DVD:** our own mod used the address while the game ran, and the game and the screen agreed.
+**What is listed.** Only addresses confirmed in the running game. An empty cell means: that version has no such address.
+- **DVD:** our own mod used the address while the game ran, and the game and the screen agreed. The two question addresses were also found by searching memory (2027-01-01).
 - **Steam** (2027-01-01, keys pressed for real): we searched the game's memory for what we knew from the screen, the save files and the DVD version, over several saves or key presses. The search led to the address listed. Where other places fitted too, the table says so. Two were confirmed by writing instead: with fast mode 1 a shopkeeper's talk ended by itself in 0.3 s, with 0 it waited; with other frame times the game ran slower as calculated. All others were only read.
 
 Nothing here has been checked through a whole playthrough yet. Found a mistake? Please tell us, with your game version and what you saw.
@@ -37,7 +37,7 @@ Nothing here has been checked through a whole playthrough yet. Found a mistake? 
 ## Party, bag, enemies (lists, see below)
 | DVD | Steam | What |
 |---|---|---|
-| 0x5C79DC | 0x599894 | pointer to the party list. Steam: can be empty after loading until the menu or a battle opens; 0x59BF48 and 0x59BF4C lead to the same people |
+| 0x5C79DC | 0x599894 | pointer to the party list. After loading a save it can be empty or miss people until the menu or a battle opens (both versions). Steam: 0x59BF48 and 0x59BF4C lead to the same people |
 | 0x5CA9D8 | 0x59BFB8 | pointer to the bag list |
 | 0x5C7AB8 | 0x59A2E8 | list of Gu eggs (the list itself, not a pointer). Steam: 0x59A2F4 fitted too |
 | 0x5C79E0 | 0x599898 | pointer to the enemy list, in battle |
@@ -54,8 +54,8 @@ Nothing here has been checked through a whole playthrough yet. Found a mistake? 
 | | 0x581484 | Steam: row of the chosen button, 0 to 4, for the first person; +4 second, +8 third person. Buttons: 自動 攻擊 / 物品 法術 / 合體 / 防禦 裝備 / 投擲 逃跑 |
 | | 0x581478 | Steam: column of the chosen button, 0 left, 1 right; +4 second, +8 third person |
 | 0x5C7A88 | 0x599944 | battle: chosen target |
-| | 0x53CD58 | list of answers to a question, 0 = no question. +4 next answer |
-| | 0x53B860 | chosen answer, 0 = first |
+| 0x5670F4 | 0x53CD58 | list of answers to a question, 0 = no question. +4 next answer |
+| 0x56AC54 | 0x53B860 | chosen answer, 0 = first |
 
 ## Menus and shops
 | DVD | Steam | What |
@@ -70,9 +70,8 @@ Nothing here has been checked through a whole playthrough yet. Found a mistake? 
 | 0x5AAC48 | 0x581518 | first thing in the Gu pot |
 | 0x5AAC4C | 0x58151C | second thing in the Gu pot |
 
-## Why some cells are empty
+## Why two cells are empty
 - **Battle buttons (only Steam):** the DVD version keeps the chosen button in `0x5AA878`, the same number it uses for the row in the magic and item lists. The Steam version has other buttons, in two columns, and keeps a row and a column for each person; its lists use `0x581458`. Probably the battle screen was remade for touch screens, but that is our guess.
-- **Questions (DVD empty):** not a difference between the versions. We tried a question only on Steam; the DVD addresses are not confirmed yet.
 
 ## How the lists work
 All numbers are 32-bit, little-endian.
