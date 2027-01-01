@@ -7,6 +7,10 @@ For tools that read the game: practice helpers, overlays, autosplitters, program
 | Program | `Palgame.exe`, 1,318,912 bytes, 2004 | `NewPAL_Release.exe`, 1,429,504 bytes, 2021 |
 | Loaded at | always 0x400000 | a changing place. Real address = address below - 0x400000 + where Windows loaded the program |
 
+**In Cheat Engine** you can write the program name plus an offset, and it finds the place by itself, also after a restart. Offset = address in the table - 400000 (all hexadecimal). Example, money:
+- Steam: table `0x531B54`, so `NewPAL_Release.exe+131B54`
+- DVD: table `0x505EE0`, so `Palgame.exe+105EE0`, or just `505EE0`
+
 **What is listed.** Only addresses confirmed in the running game. An empty cell means: that version has no such address.
 - **DVD:** our own mod used the address while the game ran, and the game and the screen agreed. The two question addresses were also found by searching memory (2027-01-01).
 - **Steam** (2027-01-01, keys pressed for real): we searched the game's memory for what we knew from the screen, the save files and the DVD version, over several saves or key presses. The search led to the address listed. Where other places fitted too, the table says so. Two were confirmed by writing instead: with fast mode 1 a shopkeeper's talk ended by itself in 0.3 s, with 0 it waited; with other frame times the game ran slower as calculated. All others were only read.
