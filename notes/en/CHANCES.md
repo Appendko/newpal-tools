@@ -66,6 +66,7 @@ DATA; 忘魂花 GAME. Some monsters are immune (黏怪 and some others to sleep 
 
 ### Strong poisons, 化屍水, 天罡戰氣, 隱蠱
 - **化屍水 does not kill by itself.** If the throw works, the target is marked (status 97). The next plain blow on it, also a critical or an attack on everybody, kills. GAME: 3 of 3 marked targets died from one plain blow, all at full HP, two of them never hurt before. A damage spell on a marked target did only its own damage and the mark stayed (GAME, once). No earlier wound is needed: the throw worked on targets with full HP.
+- **Only the normal attack command counts** (DATA: only those scripts ask for the mark): any weapon, criticals, and weapons that hit everybody. Spells and special moves (七訣劍氣, 一陽指 and so on), thrown things and poison damage do not; they do their usual damage. GAME: single-target normal attacks and one spell (天劍); the rest was not tried.
 - Another strong poison thrown afterwards clears the mark (DATA).
 - **無影毒 = half of the target's maximum HP, at once** (DATA, GAME: 8000 → 4000, 800 → 400).
 - **天罡戰氣 doubles it to all of the HP**, because this kind of damage is on the list that 天罡戰氣 doubles (CODE). GAME: 真羅剎鬼婆 fell from 8000 HP in one throw (status 22 set directly in memory, spell not cast).
