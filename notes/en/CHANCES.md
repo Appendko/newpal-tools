@@ -72,7 +72,7 @@ DATA; 忘魂花 GAME. Some monsters are immune (黏怪 and some others to sleep 
 - **天罡戰氣 doubles it to all of the HP**, because this kind of damage is on the list that 天罡戰氣 doubles (CODE). GAME: 真羅剎鬼婆 fell from 8000 HP in one throw (status 22 set directly in memory, spell not cast).
 - 鶴頂紅 also halves the damage its victim deals; 血海棠 also doubles the damage its victim takes (CODE, not tried).
 - Most bosses are on a list of 39 monsters for which the strong poisons do nothing. 真羅剎鬼婆 is not on it: 無影毒 took half, and 化屍水 set its mark (GAME; the killing blow was not tried on this boss). Full list: [STATUS_AND_SWITCHES.md](STATUS_AND_SWITCHES.md).
-- **隱蠱**: 3 rounds without any enemy action (GAME). It fails only while fight switch 12 is on. Only the last boss, 水魔拜月教主, turns it on, but the same script turns it off again at once (GAME: on for about one frame). In a copy of that fight (2847, started on another map, 李逍遙 and 林月如) 隱蠱 worked every time, before and after the boss's turn. So a failure in the real last fight is not explained yet.
+- **隱蠱**: 3 rounds without any enemy action (GAME). It fails with 「使用失敗！！」 only while fight switch 12 is on. Only the last boss, 水魔拜月教主, turns it on, but the same script turns it off again at once (GAME: on for about one frame), so it blocks nothing. **隱蠱 works in the last fight** (GAME, DVD version, started from a save just before it, 李逍遙, 趙靈兒 and 阿奴: 9 of 9, one of them with the boss at 8000 HP). The two scripts are the same in the Steam files; not played there.
 
 ## Status spells
 One try only: each of these scripts ends after its first roll.
