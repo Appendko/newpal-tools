@@ -7,9 +7,9 @@ Labels: DATA = checked over the whole file, CODE = read from the DVD program, GA
 ## State
 | File | Content | State |
 |---|---|---|
-| talk1-8.dat | event scripts | structure complete; of the 135 used commands 71 have a sure name, 38 a guessed one, 26 none |
+| talk1-8.dat | event scripts | structure complete; of the 135 used commands 101 are read in the program or seen in the game, 18 known only from the files, 16 guessed: [STORY_COMMANDS.md](STORY_COMMANDS.md) |
 | path1-8.dat | walking scripts of people and monsters | complete: structure and the meaning of every used command |
-| GFight1-4, gmon, gitem, gmagic, glevel, ghero, gmap, GeIndex | records, index in GeIndex | structure complete; 30 of 86 field kinds named |
+| GFight1-4, gmon, gitem, gmagic, glevel, ghero, gmap, GeIndex | records, index in GeIndex | structure complete; 65 of 86 field kinds named |
 | Fame | 1024 zero bytes | done: written as zeros, read and thrown away. A leftover, nothing in it |
 | maps.dat | people, map settings, music, names of maps | the parts New PAL uses are known, see below; 5 parts are leftovers of SWD3, not read to the end |
 | gmap.dat | fight backgrounds | complete |
@@ -132,7 +132,7 @@ glevel 200000 + 100 * hero + level: what the level adds.
 
 ### Script fields known so far (tag 20xx)
 01 run record | 0B who, number, amount: change a value | 11 who, status, on/off | 13 switch a mark on/off (see "One fight, step by step") | 14 place of an enemy or hero | 15 kind of hit, amount | 18 test, round, record: at a round | 1A steal | 1E op, variable, value (0 set, 1 add, 2 subtract, 3 multiply, 4 divide, 5 rest, 6 random below value, 10+n read number n of a fighter) | 1F test (0 divisible, 1 less, 2 more, 3 equal), variable, value | 22 is it this person | 24, 25 move, change look | 29-35 speech box | 41 thing or money | 45 hero learns spell | 4D-4F, 53 combining tables | 05 enemy, place | 7FF2F036 music.
-Of 86 kinds 30 have a name; the others only their size and the function that runs them.
+Of 86 kinds 65 have a name, listed in [STORY_COMMANDS.md](STORY_COMMANDS.md); of the others only the size and the function that runs them are known. Statuses, switches and flags: [STATUS_AND_SWITCHES.md](STATUS_AND_SWITCHES.md).
 
 ### One fight, step by step (2027-01-02, DATA over all 397 fights 2001-2851; CODE where noted)
 A fight is one record of kind 20xx in GFight1-4. The event command 777 names its number. The game runs its steps from top to bottom when the fight opens. Example 2808 (狐妖女):

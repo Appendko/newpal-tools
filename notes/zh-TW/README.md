@@ -10,6 +10,8 @@
 | 所有機率和公式，包括煉蠱皿順序表 | [CHANCES.md](CHANCES.md) |
 | 驅魔香、十里香、99 個上限、賣東西 | [FINDINGS.md](FINDINGS.md) |
 | .dat 檔案怎麼組成，一場戰鬥怎麼寫 | [DAT_FORMATS.md](DAT_FORMATS.md) |
+| 每個狀態、戰鬥開關、劇情旗標，和強毒的免疫名單 | [STATUS_AND_SWITCHES.md](STATUS_AND_SWITCHES.md) |
+| 劇情指令和戰鬥腳本欄位一覽 | [STORY_COMMANDS.md](STORY_COMMANDS.md) |
 | 記憶體位址，DVD 版和 Steam 版對照（英文） | [ADDRESSES.md](../en/ADDRESSES.md) |
 
 文中的【實測】、【程式】、【資料】等標記，說明哪些在遊戲裡測過，哪些只是讀到的。多數測試在 DVD 版進行。

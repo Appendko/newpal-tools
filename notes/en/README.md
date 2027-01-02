@@ -9,7 +9,9 @@
 | [GLITCH_CAUSES.md](GLITCH_CAUSES.md) | Why the known glitches work, with the addresses involved |
 | [CHANCES.md](CHANCES.md) | Chances and formulas |
 | [DAT_FORMATS.md](DAT_FORMATS.md) | How the .dat files are built, and one fight record step by step |
+| [STATUS_AND_SWITCHES.md](STATUS_AND_SWITCHES.md) | Every status, fight switch, fight mark and story flag, how to reach them, and the immunity lists |
+| [STORY_COMMANDS.md](STORY_COMMANDS.md) | All story commands and fight script fields |
 
-The last three also contain things that were only read from the program or the files. Labels in the text say what was tested in the game and what was only read.
+All pages after FINDINGS also contain things that were only read from the program or the files. Labels in the text say what was tested in the game and what was only read.
 
 In Chinese only: the overview for players, [MECHANICS.md](../zh-TW/MECHANICS.md), and the list of keys, [KEYS.md](../zh-TW/KEYS.md).
