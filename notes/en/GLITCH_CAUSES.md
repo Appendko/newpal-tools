@@ -109,6 +109,16 @@ Other attack scripts without the field, not tested: 1104 (金蟾鬼母), 1283 (�
 - 仙風雲體術, then won: 54 -> 154 -> 54.
 騰雲符 and 夢蛇 (559, undo script 575) are built the same way, not run.
 
+### 30,000 from 雲姨 takes money away — DATA and GAME (2027-01-02, DVD)
+Player report: with a lot of money, the gift of 30,000 (劉夫人 / 雲姨 in 長安, event 612) sometimes lowers it.
+- Every money event copies the money to script variable 0 (0x50F1B8), changes the variable, and copies it back. The FIRST gift of event 612 forgets the first copy. Result: money = money right after the last money event + 30,000. All other money events of the game copy first (all checked); also the later gifts of 612.
+- So you lose what you earned since then by fights and sales, if that was more than 30,000. And if you spent money since then, you get it back.
+- This fits the player's words: with more than a million the money can become a low number; with little money it looks right.
+- Not a 16-bit overflow: money and variable both have 32 bits (CODE). Measured: 1,234,567, paying the beggar 50 gives 1,234,517, and the variable is then right too.
+- The variable is 100 in a new game and is kept in saves (CODE).
+- Measured: variable 15,055, money set to 100,000, gift taken: 45,055. The gift part was started from another person in a game copy, and the money was set in memory. Not yet played at its real place.
+- To avoid it: before the first gift do anything that gives or takes money by a story event (pick up money, pay the beggar). To use it (GUESS, follows from the above): do such an event while rich, spend everything in shops, then take the gift.
+
 ### Not explained yet
 crashes with 驅魔香 and a story fight (see above).
 

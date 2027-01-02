@@ -1,5 +1,5 @@
 """What uses what: links between records."""
-from . import names
+from . import names, places
 
 
 def person(number):
@@ -20,11 +20,16 @@ def outgoing(record):
         for value, label, kind, _, _ in names.describe(record, place):
             if value is None or values[value] in names.NONE:
                 continue
-            if kind in ('script', 'fight', 'shop', 'run'):
+            if kind == 'event':
+                if values[value]:
+                    out.append((place, 'event:%d' % values[value], label))
+            elif kind in ('script', 'fight', 'shop', 'run'):
                 out.append((place, 'script:%d' % values[value], label))
             elif kind in ('thing', 'spell') and values[value] > 0:
                 out.append((place, 'thing:%d' % values[value], label))
-        if record.kind == 'event':
+        if record.kind == 'role' and low == places.ROLE:
+            out.append((place, 'scene:%d' % values[0], '站在這張地圖'))
+        if record.file < 0:
             continue
         if low == 0x2005 and len(values) >= 2 and person(values[0]):
             out.append((place, person(values[0]), '戰鬥裡的怪物'))

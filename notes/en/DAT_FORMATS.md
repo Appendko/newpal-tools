@@ -189,7 +189,7 @@ After the 0x200 header: 25 dwords, place of each part (from 0x200).
 | Part | Content | Used by New PAL |
 |---|---|---|
 | 0 | length | |
-| 1 | people and objects, 4,115 records of 13 words | yes |
+| 1 | people and objects, 4,117 records of 13 words, every number is used once | yes |
 | 2 | names of music files; music of each map (map, track, track, flags), 523 maps. A map without a line keeps the music | yes |
 | 3 | settings of 564 maps, 7 words | yes |
 | 4 | start of a new game: map 531, place, script 100 | yes |
@@ -213,5 +213,7 @@ Effects, same in all 345: 8000 clear update, 4000 clouds, 1000 birds, 0800 heat,
 - gmap.dat: background of map 65 changed to 15061: the 狐妖女 fight takes place in the underwater palace.
 - maps.dat: effect 0100 on map 100: it snows there.
 - An edit shows only when the map is entered anew. Loading a save made on that map keeps the old state (seen on map 66).
-- Did not show: another look (246) for person 2201 of map 100. Reason not known.
+- **Saves keep all people** (tested 2027-01-02): with changed position, look and event of people on maps 122 and 124, an old save still shows the old ones, also after leaving and entering the map. A new game shows the new ones. Map effects (snow) show with old saves when the map is entered anew. So the look of person 2201 (map 100) did not show because an old save was used.
+- New game: a chest of map 498 turned into 紫蓉 (look 415, event 2308) stands where the file says and opens her talk.
+- Look, movement and direction must have a picture together. Look 415 with movement 25 stops the game at the map's entrance: window "Act Err(Misc:newRoleInit)", "設定錯誤 GUID[5] act[415] qq[25] dir[0]".
 - Changed but not checked: music of map 1, name of map 66.

@@ -1,7 +1,7 @@
 """python tests/test_core.py GAMEFOLDER   The game folder is only read; everything is written to a temporary folder."""
 import json, os, shutil, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from newpal_mod import changes, files, formulas, install, links, names
+from newpal_mod import changes, files, formulas, install, links, names, places
 GAME = sys.argv.pop(1) if len(sys.argv) > 1 else os.environ.get('NEWPAL_DATA', '')
 def read(p):
     with open(p, 'rb') as f: return f.read()
@@ -52,7 +52,8 @@ class Edits(unittest.TestCase):
     def test_shown_power(self): self.c.set(*POWER, -20); r = self.c.listing()[0]; self.assertEqual((r['old'], r['new'], r['label']), (10, 20, '威力'))
     def test_links(self):
         back = links.incoming(DB.records); self.assertIn(('thing:6401', '戰鬥中使用的腳本'), back['script:519']); self.assertTrue(any(k.startswith('script') for k, _ in back[next(k for k, r in DB.records.items() if r.file == 5 and k in back)]))
-        lost = [o for r in DB.records.values() for _, o, _ in links.outgoing(r) if o not in DB.records]; self.assertLess(len(lost), 10, lost[:12])
+        lost = [o for r in DB.records.values() for _, o, _ in links.outgoing(r) if o not in DB.records]; maps = {'scene:0', 'scene:22'} | {'event:%d' % n for n in range(3001, 3006)}      # left over in the original
+        self.assertLessEqual({o for o in lost if o.startswith(('scene:', 'event:'))}, maps); lost = [o for o in lost if o not in maps]; self.assertLess(len(lost), 10, lost[:12])
     def test_every_field_has_words(self):
         for r in DB.records.values():
             for n in range(len(r.fields)): names.describe(r, n)
@@ -102,6 +103,12 @@ class Installing(unittest.TestCase):
         self.assertEqual(self.f.install(self.c.build(), self.c.to_json()), ['GFight1.dat']); self.assertEqual(self.now(), self.c.build()); self.assertEqual(self.f.originals(), RAW)
         self.c.set(*POWER, -30); self.f.install(self.c.build(), self.c.to_json()); self.assertEqual(self.now(), self.c.build()); self.assertEqual(self.f.originals(), RAW)
         self.f.restore(); self.assertEqual(self.now(), RAW); self.assertFalse(os.path.exists(self.f.backup)); self.assertEqual(sorted(os.listdir(self.dir)), sorted(files.ALL))
+    def test_backup_of_an_older_version(self):
+        """it has no maps.dat"""
+        c = changes.Changes(DB); c.set(*POWER, 20); self.f.install(c.build(), 'mod'); os.remove(os.path.join(self.f.backup, 'maps.dat'))
+        path = os.path.join(self.f.backup, install.STATE); state = json.loads(read(path)); [state[k].pop('maps.dat') for k in ('files', 'originals')]; put(path, json.dumps(state).encode())
+        new = install.Folder(self.f.path); self.assertEqual(new.originals(), RAW); self.assertEqual(new.foreign(), [])
+        new.restore(); self.assertEqual({n: read(os.path.join(self.f.path, n)) for n in files.ALL}, RAW)
     def test_foreign_change(self):
         self.f.install(self.c.build(), ''); put(os.path.join(self.dir, 'gmon.dat'), b'x', 'ab'); self.assertEqual(self.f.foreign(), ['gmon.dat'])
         for act in (lambda: self.f.install(self.c.build(), ''), self.f.restore):
@@ -238,6 +245,32 @@ class Story(unittest.TestCase):
         for command in self.story.EDIT:
             for _, _, text in self.spot(command):
                 self.assertLessEqual(len(text.encode('cp950', 'replace')), self.story.LONGEST)
+
+
+class Maps(unittest.TestCase):
+    """People and settings of maps.dat. Person 2315 = 紫蓉, map 122."""
+    def setUp(self): self.c = changes.Changes(DB)
+    def set(self, person, word, new): self.c.set('role:%d' % person, word + 1, 0, new)
+    def test_only_the_changed_numbers_move(self):
+        self.set(2315, places.X, 95); self.c.set('scene:122', places.EFFECTS + 1, 0, 0x110); out = self.c.build()
+        self.assertEqual([n for n in RAW if out[n] != RAW[n]], ['maps.dat']); self.assertEqual(len(out['maps.dat']), len(RAW['maps.dat']))
+        new = places.Places(out['maps.dat']); self.assertEqual(new.people[2315][1][places.X], 95); self.assertEqual(new.scenes[122][1][places.EFFECTS], 0x110)
+        self.assertEqual([k for k in new.people if new.people[k] != DB.places.people[k]], [2315]); self.assertEqual([k for k in new.scenes if new.scenes[k] != DB.places.scenes[k]], [122])
+    def test_bad_values(self):
+        for word, new in ((places.EVENT, 9999), (places.LOOK, 12345), (places.X, 157), (places.X, -1), (places.Y, 140), (places.PATH, 65000), (places.FACE, 50), (places.MAP, 1), (places.NUMBER, 1)):
+            with self.assertRaises(changes.BadChange, msg=(word, new)): self.set(2315, word, new)
+        self.assertEqual(self.c.edits, {}); self.set(2315, places.EVENT, 0)
+    def test_look_takes_movement_and_direction_along(self):
+        """a look without a picture for them stops the game: Act Err(Misc:newRoleInit)"""
+        for person in list(DB.places.people)[::40]:
+            for look in sorted(DB.places.looks)[::30]:
+                self.set(person, places.LOOK, look); words = [f.value[0] for f in self.c.record('role:%d' % person).fields[1:]]; self.assertIn(tuple(words[places.LOOK:places.FACE + 1]), DB.places.poses)
+        text = self.c.to_json(); other = changes.Changes(DB); self.assertEqual(other.load_json(text), []); self.assertEqual(other.edits, self.c.edits); self.assertEqual(files.Database(self.c.build()).places.people.keys(), DB.places.people.keys())
+        for person in list(DB.places.people)[::40]: self.c.undo('role:%d' % person, places.LOOK + 1, 0)
+        self.assertEqual(self.c.edits, {})
+    def test_broken_file(self):
+        for bad in (b'', RAW['maps.dat'][:700], RAW['maps.dat'][:50000], b'\xff' * 3000):
+            with self.assertRaises(files.BadFile): files.Database({**RAW, 'maps.dat': bad})
 
 
 if __name__ == '__main__': unittest.main()

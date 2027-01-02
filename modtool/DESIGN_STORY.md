@@ -10,7 +10,7 @@
 ## Parts, each leaves the tool working
 1. DONE 2027-01-02, seen in the game (DVD). **Words and gifts**: new group 劇情 (one row per event, with its first words; search by words), new group 寶物 (every 128: thing and count; "得到…" follows by itself). Files talk1-8.dat.
 2. DONE 2027-01-02, seen in the game (DVD). **Fights, shops and money in the story**: 777 (which fight, which shop, or a battle script that gives something); 30 / 31 / 33 between 779 (0,0) and 779 (0,1) = money given, paid, and the check before paying. The amount is a signed number of 16 bits: 32767 is the most.
-3. **People and events on maps**: where a person stands, which event; maps.dat. Needs the writer of maps.dat checked first.
+3. DONE 2027-01-02, seen in the game (DVD, new game). **People and events on maps**: `newpal_mod/places.py`, maps.dat. Records have a fixed size, so edits are in place. Keys `role:<number>` (unique) and `scene:<map>`. Saves keep their own people: an edit shows only in a new game. Look + movement + direction must be a set the original uses (error window otherwise); people posed by the story (command 10) get a warning, since the tool does not check each pose there. Not offered: other map, new people.
 4. **Order of commands**: add, remove, move commands. Last, because mistakes here can lock the story.
 
 ## Rules

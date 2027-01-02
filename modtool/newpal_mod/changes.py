@@ -5,7 +5,7 @@ Lists that may grow (what a shop sells, the monsters of a fight) are kept apart:
 """
 import json
 
-from . import lists, names, story
+from . import lists, names, places, story
 from .files import BadFile, Database
 
 FORMAT = 'newpal-mod'
@@ -104,6 +104,9 @@ class Changes:
             raise BadChange('數字太大')
         if record.kind == 'event' and kind == 'num' and not 1 <= abs(new) <= 99:
             raise BadChange('數量要在 1 到 99 之間')
+        if record.kind in ('role', 'scene'):
+            self._check_place(key, record.fields[place].tag & 0xFF, kind, new)
+            return
         if kind == 'money':
             if not 0 <= new <= story.MOST_MONEY:
                 raise BadChange('錢要在 0 到 %d 之間。再大的數字遊戲會讀成負的' % story.MOST_MONEY)
@@ -126,6 +129,26 @@ class Changes:
         if kind == 'kind' and new not in names.DAMAGE:
             raise BadChange('沒有傷害類型 %d' % new)
 
+    def _check_place(self, key, word, kind, new):
+        base = self.base.places
+        if kind == 'pose':
+            now = self._pose(key)
+            fit = sorted({p[word - places.LOOK] for p in base.poses if p[0] == now[0] and (word == places.MOVE or p[1] == now[1])})
+            if new not in fit:
+                raise BadChange('這個外形在原版只有：%s。其他的沒有圖，遊戲會跳出錯誤' % '、'.join(map(str, fit)))
+        if kind == 'event' and new and 'event:%d' % new not in self.base.records:
+            raise BadChange('沒有事件 %d' % new)
+        if kind == 'look' and new not in base.looks:
+            raise BadChange('原版的地圖上沒有人用外形 %d' % new)
+        if kind == 'path' and new not in base.paths:
+            raise BadChange('沒有路線 %d' % new)
+        most = {places.X: places.FAR[0], places.Y: places.FAR[1]}.get(word, 0xFFFF)
+        if not 0 <= new <= most:
+            raise BadChange('要在 0 到 %d 之間' % most)
+
+    def _pose(self, key):
+        return tuple(f.value[0] for f in self.record(key).fields[1 + places.LOOK:2 + places.FACE])
+
     def _check_story(self, new):
         rest = story.CODES.sub('', new)
         if '%' in rest or any(ord(c) < 32 for c in rest):
@@ -140,6 +163,11 @@ class Changes:
     def _follow(self, key, place, value, new):
         """Edits that belong to this one: {(place, value number): new value}. A gift and the text 「得到…」 before it; a price and
         the check before it whether the money is enough."""
+        if key.startswith('role:') and place - 1 in (places.LOOK, places.MOVE):
+            now = list(self._pose(key))
+            now[place - 1 - places.LOOK] = new
+            fit = self.base.places.pose(*now)
+            return {(1 + places.LOOK + n, 0): fit[n] for n in range(place - places.LOOK, 3) if fit[n] != now[n]}
         if not key.startswith('event:') or value is None:
             return {}
         fields = self.base.records[key].fields
@@ -158,11 +186,12 @@ class Changes:
     def set(self, key, place, value, new, pair=True):
         """Make one edit. The original value takes the edit away. With `pair`, max HP also sets HP (and MP)."""
         self.check(key, place, value, new)
+        others = self._follow(key, place, value, new) if pair else {}
         if new == self.original(key, place, value):
             self.edits.pop((key, place, value), None)
         else:
             self.edits[(key, place, value)] = new
-        for (near, part), other in (self._follow(key, place, value, new) if pair else {}).items():
+        for (near, part), other in others.items():
             self.set(key, near, part, other, pair=False)
         partner = self.partner(key, place) if pair else None
         if partner is not None:
@@ -184,6 +213,10 @@ class Changes:
         if value == 'list':
             self.lists.pop(key, None)
         else:
+            if key.startswith('role:') and place - 1 in (places.LOOK, places.MOVE, places.FACE):     # these three only fit together
+                for word in (places.LOOK, places.MOVE, places.FACE):
+                    self.edits.pop((key, word + 1, 0), None)
+                return
             new = self.edits.pop((key, place, value), None)
             for (near, part), other in (self._follow(key, place, value, new) if new is not None else {}).items():
                 if self.edits.get((key, near, part)) == other:

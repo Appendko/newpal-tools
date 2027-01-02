@@ -8,7 +8,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import install, links, lists, names, story
+from . import install, links, lists, names, places, story
 from .changes import BadChange, Changes
 from .files import BadFile, Database
 
@@ -18,7 +18,7 @@ except ImportError:
     formulas = None
 
 PAGE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'page', 'index.html')
-GROUPS = [('spell', '法術'), ('item', '道具'), ('monster', '怪物'), ('hero', '主角'), ('level', '升級'), ('shop', '商店'), ('fight', '戰鬥'), ('event', '劇情'), ('gift', '寶物'), ('script', '腳本')]
+GROUPS = [('spell', '法術'), ('item', '道具'), ('monster', '怪物'), ('hero', '主角'), ('level', '升級'), ('shop', '商店'), ('fight', '戰鬥'), ('event', '劇情'), ('gift', '寶物'), ('role', '人物'), ('scene', '地圖'), ('script', '腳本')]
 DIALOG = ("import tkinter,tkinter.filedialog as f,sys;r=tkinter.Tk();r.withdraw();r.attributes('-topmost',1);"
           "sys.stdout.buffer.write((f.askdirectory(title=sys.argv[1]) or '').encode('utf-8'))")
 
@@ -107,7 +107,7 @@ class App:
         fields = []
         for place, field in enumerate(record.fields):
             for value, label, kind, sure, flip in names.describe(record, place):
-                note = names.warning(record, place, value)
+                note = self._role_note(record, place) or names.warning(record, place, value)
                 now = None if value is None and kind is None else field.value if value is None else field.value[value]
                 old = None if now is None else changes.original(key, place, value)
                 raw = '' if isinstance(field.value, str) else ' '.join(map(str, field.value))
@@ -119,8 +119,22 @@ class App:
         for place, other, why in links.outgoing(changes.record(key)):
             if other in changes.base.records:
                 places.setdefault(other, {'key': other, 'name': self._name(other), 'why': why})
-        return {'key': key, 'number': record.number, 'group': changes.list_kinds.get(key) or names.group(record), 'name': self._name(key), 'list': self._list(key), 'bits': names.BITS, 'fields': fields,
+        return {'key': key, 'number': record.number, 'group': changes.list_kinds.get(key) or names.group(record), 'name': self._name(key), 'list': self._list(key), 'bits': names.bits(record), 'fields': fields,
                 'users': users, 'uses': list(places.values()), 'hits': self._hits(record)}
+
+    def _role_note(self, record, place):
+        if record.kind != 'role':
+            return None
+        words, word, base = [f.value[0] for f in record.fields[1:]], place - 1, self.changes.base
+        if word == places.LOOK:
+            like = [self._name('role:%d' % n) for n, (_, w) in base.places.people.items() if w[places.LOOK] == words[word] and n != record.number][:3]
+            text = '和%s一樣' % '、'.join(like) if like else ''
+            if record.number in base.actors:
+                return '劇情會控制這個人的動作，換外形可能會跳出錯誤視窗。' + text, False
+            return (text, False) if text else None
+        if word in (places.X, places.Y) and words[places.PATH]:
+            return '這個人會照路線走，改位置可能沒有用', False
+        return None
 
     def _list(self, key):
         changes = self.changes
@@ -158,6 +172,15 @@ class App:
             them = ['thing:%d' % e for e in entries] if kind == 'shop' else ['person:%d' % e[0] for e in entries]
             words = ['%s%s' % (self.changes.name(k), ' × %d' % them.count(k) if them.count(k) > 1 else '') for k in dict.fromkeys(them)]
             return '%s %s：%s' % ('商店' if kind == 'shop' else '戰鬥', key.split(':')[1], '、'.join(words[:4]) + ('…' if len(words) > 4 else ''))
+        number = key.split(':')[1]
+        if key.startswith('scene:'):
+            return '%s（地圖 %s）' % (self.changes.base.places.names.get(int(number), '沒有名字'), number)
+        if key.startswith('role:'):
+            words = [f.value[0] for f in self.changes.record(key).fields[1:]]
+            event = self.changes.base.records.get('event:%d' % words[places.EVENT]) and self.changes.record('event:%d' % words[places.EVENT])
+            fight = places.fight(event)
+            what = places.speaker(event) or (self._name('script:%d' % fight) if fight and self.changes.list_kinds.get('script:%d' % fight) == 'fight' else '') or ('沒有名字' if event else '沒有事件')
+            return '%s：%s（%s）' % (self.changes.base.places.names.get(words[places.MAP], '地圖 %d' % words[places.MAP]), what, number)
         if key.startswith('event:') and '：' not in name:      # no words: named after its fight (walking monsters)
             fight = next((f.value[0] for f in self.changes.record(key).fields if f.tag == story.MARK + story.START_FIGHT), None)
             if fight is not None and self.changes.list_kinds.get('script:%d' % fight):
@@ -169,6 +192,8 @@ class App:
         return name
 
     def _link(self, kind, now):
+        if kind == 'event':
+            return {'key': 'event:%d' % now, 'name': self._name('event:%d' % now)} if 'event:%d' % now in self.changes.base.records else None
         if kind not in ('script', 'thing', 'spell', 'fight', 'shop', 'run') or now in names.NONE:
             return None
         key = ('thing:%d' if kind in ('thing', 'spell') else 'script:%d') % now

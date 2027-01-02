@@ -6,11 +6,11 @@ A file = 0x200 bytes header, then records without gaps. Record = fields up to th
 import os
 import struct
 
-from . import story
+from . import places, story
 
 FILES = ['GFight1', 'GFight2', 'GFight3', 'GFight4', 'ghero', 'gmon', 'glevel', 'gitem', 'gmagic', 'gmap']
 INDEX = 'GeIndex'
-ALL = [f + '.dat' for f in FILES + [INDEX]] + story.NAMES
+ALL = [f + '.dat' for f in FILES + [INDEX]] + story.NAMES + [places.NAME]
 END = 0x7F00FFFF
 START = 0x200
 KINDS = {0x0000: 'thing', 0x1000: 'person', 0x2000: 'script', 0x3000: 'map'}
@@ -131,6 +131,16 @@ class Database:
             fields = [Field(story.EVENT, (number,))] + [Field(tag, value) for tag, value, _, _ in commands]
             record = Record('event', number, -1, fields)
             self.records[record.key] = record
+        try:
+            self.places = places.Places(data[places.NAME])
+        except places.BadPlaces as error:
+            raise BadFile(str(error))
+        for kind, tag, table in (('role', places.ROLE, self.places.people), ('scene', places.SCENE, self.places.scenes)):
+            for number, (_, words) in table.items():
+                record = Record(kind, number, -2, [Field(tag + 0xFF, (number,))] + [Field(tag + n, (w,)) for n, w in enumerate(words)])
+                self.records[record.key] = record
+        # people the story moves or poses: their look cannot be changed safely
+        self.actors = {f.value[0] for r in self.records.values() if r.kind == 'event' for f in r.fields if f.tag - story.MARK == 10 and f.value}
         self.names = {k: next((f.value for f in r.fields if isinstance(f.value, str) and f.tag & 0xFFFF == 0xF000), '')
                       for k, r in self.records.items()}
 
@@ -213,14 +223,18 @@ class Database:
             talks = self.story.build({r.number: [f.value for f in r.fields[1:]] for r in replaced.values() if r.kind == 'event'})
         except story.BadStory as error:
             raise BadFile(str(error))
-        return {**self._build_records(replaced), **talks}
+        for record in replaced.values():
+            if record.kind == 'role' and tuple(f.value[0] for f in record.fields[1:])[places.LOOK:places.FACE + 1] not in self.places.poses:
+                raise BadFile('人物 %d 的外形、動作和面向合不起來' % record.number)
+        words = lambda kind: {r.number: [f.value[0] for f in r.fields[1:]] for r in replaced.values() if r.kind == kind}
+        return {**self._build_records(replaced), **talks, places.NAME: self.places.build(words('role'), words('scene'))}
 
     def _build_records(self, replaced):
         parts = {n: [self.headers[n]] for n in range(len(FILES))}
         size = {n: 0 for n in parts}
         places = {}
         for key, old in self.records.items():
-            if old.kind == 'event':
+            if old.file < 0:        # story and maps are built elsewhere
                 continue
             record = replaced.get(key, old)
             data = record.pack()

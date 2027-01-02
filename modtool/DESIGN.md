@@ -11,6 +11,7 @@ For people who edit the game. A randomizer may come later as one more module tha
 | `names.py` | what each field means, how it may be edited, how sure we are |
 | `commands.py` | names of all battle script commands (made from the notes) |
 | `story.py` | texts and gifts of the story files talk1-8.dat |
+| `places.py` | people and maps of maps.dat |
 | `lists.py` | lists that may grow: shops and the monsters of a fight |
 | `links.py` | what uses what |
 | `changes.py` | the list of edits, the mod file (JSON), building the changed files |

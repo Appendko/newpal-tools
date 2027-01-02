@@ -57,11 +57,22 @@ class Folder:
             return None
         try:
             state = json.loads(_read(path).decode('utf-8'))
+            new = set(ALL) - set(state['files'])
+            if new and set(state['files']) == set(state['originals']) < set(ALL):
+                self._take_in(state, sorted(new))
             if set(state['files']) == set(ALL) == set(state['originals']):
                 return state
         except (ValueError, KeyError, TypeError):
             pass
         raise InstallError('備份資料夾裡的 %s 壞了。請不要刪除 %s，裡面有原始檔。' % (STATE, self.backup))
+
+    def _take_in(self, state, names):
+        """The backup is from an older version that knew fewer files. It never changed the others, so they are originals."""
+        for name in names:
+            data = _read(os.path.join(self.path, name))
+            _write(os.path.join(self.backup, name), data)
+            state['files'][name] = state['originals'][name] = digest(data)
+        _write(os.path.join(self.backup, STATE), json.dumps(state).encode('utf-8'))
 
     def originals(self):
         """{name: bytes} of the files without our changes."""

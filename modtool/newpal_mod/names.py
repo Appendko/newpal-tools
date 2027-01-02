@@ -3,7 +3,7 @@
 sure: 'G' seen in the running game, 'C' read from the program or the files, '?' a guess.
 type: num, script, thing, spell, bits, text, kind, or None (shown, not editable).
 """
-from . import story
+from . import places, story
 from .commands import COMMANDS, STORY
 
 NONE = (61439, 65535)      # "nothing" where a number of a record is expected
@@ -34,6 +34,18 @@ HEROES = {0: '李逍遙', 1: '趙靈兒', 2: '林月如', 3: '阿奴', 4: '巫�
 
 def who(number):
     return ANYONE.get(number)
+
+
+ROLE_FIELDS = [('在哪張地圖', None, 'G'), ('人物編號', None, 'G'), ('外形', 'look', 'G'), ('動作方式', 'pose', 'C'), ('面向', 'pose', 'C'), ('位置 x', 'num', 'G'), ('位置 y', 'num', 'G'),
+               ('對話或碰到時的事件', 'event', 'G'), ('走路路線（0 = 不走）', 'path', 'C'), ('從路線的第幾步開始', None, 'C'), ('性質', 'bits', '?'), ('沒有用到', None, 'C'), ('沒有用到', None, 'C')]
+ROLE_BITS = [(0x8000, '一開始就在'), (0x2000, '碰到就發生'), (0x4000, '可以穿過'), (0x0010, '一定擋路'), (0x0800, '對話時轉身'), (0x0100, '有影子'), (0x1000, '動作一直重複'),
+             (0x0400, '半透明'), (0x0002, '畫在最下面'), (0x0020, '滑鼠移上去沒有記號')]
+SCENE_FIELDS = [('地圖編號', None, 'G'), ('圖片編號', None, 'C'), ('特效', 'bits', 'G'), ('基本速度', None, 'C'), ('每張圖的時間', None, 'C'), ('遇敵組別', None, 'C'), ('地圖組別', None, 'C')]
+SCENE_BITS = [(0x0100, '下雪'), (0x0800, '熱氣')]
+
+
+def bits(record):
+    return {'role': ROLE_BITS, 'scene': SCENE_BITS}.get(record.kind, BITS)
 
 
 def group(record):
@@ -79,6 +91,10 @@ def title(record, name):
         return '%s 升到 %d 級' % (HEROES.get(hero, '主角 %d' % hero), level)
     if record.kind == 'script':
         return '腳本 %d' % record.number
+    if record.kind == 'role':
+        return '人物 %d' % record.number
+    if record.kind == 'scene':
+        return '地圖 %d' % record.number
     if record.kind == 'event':
         words = next((story.plain(f.value) for f in record.fields[1:] if f.tag - story.MARK in story.EDIT), '')
         return '事件 %d%s' % (record.number, '：' + words[:24] + ('…' if len(words) > 24 else '') if words else '')
@@ -91,6 +107,12 @@ def describe(record, place):
     low = field.tag & 0xFFFF
     if place == 0:
         return []
+    if record.kind == 'role':
+        label, kind, sure = ROLE_FIELDS[low - places.ROLE]
+        return [(0, label, kind, sure, False)]
+    if record.kind == 'scene':
+        label, kind, sure = SCENE_FIELDS[low - places.SCENE]
+        return [(0, label, kind, sure, False)]
     if record.kind == 'event':
         if low == story.MARK + story.GIFT:
             return [(0, '給的東西', 'thing', 'G', False), (1, '幾個（負的是拿走）', 'num', 'C', False)]
