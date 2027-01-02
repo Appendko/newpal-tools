@@ -1,9 +1,9 @@
 # 發現：道具和香
 
-[目錄](README.md) | [English](../FINDINGS.md)
+[目錄](README.md) | [English](../en/FINDINGS.md)
 
 這一頁的內容都在執行中的 **DVD 版**看到（2027-01-01）。Steam 版沒有試過。
-位址在 [ADDRESSES.md](../ADDRESSES.md)（英文）。
+位址在 [ADDRESSES.md](../en/ADDRESSES.md)（英文）。
 
 ## 香
 

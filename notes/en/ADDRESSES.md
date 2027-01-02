@@ -110,4 +110,4 @@ print([(p[17], p[16]) for p in party])      # HP, most HP
 ## Steam saves
 The Steam version keeps its saves in `Documents\My Games\NewPAL`, not in the game folder. `0.sav` is the autosave: the game rewrites it by itself (when a battle starts, and at other times too), so copy the folder before you experiment.
 
-A small ready example: `check.py`.
+A small ready example: [check.py](../../check/check.py).

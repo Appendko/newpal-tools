@@ -1,6 +1,6 @@
 # New PAL: every chance that matters in play
 
-[繁體中文](zh-TW/CHANCES.md)
+[Index](README.md) | [繁體中文](../zh-TW/CHANCES.md)
 
 DVD version, 2027-01-01. CODE = read from the program, DATA = read from the .dat scripts, GAME = also seen in the running copy.
 "身法 difference" = the actor's minus the target's. Percentages already include the off-by-one of the program.

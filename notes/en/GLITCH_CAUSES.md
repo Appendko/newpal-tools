@@ -1,6 +1,6 @@
 # Why the New PAL glitches work (2027-01-01)
 
-[繁體中文](zh-TW/GLITCH_CAUSES.md)
+[Index](README.md) | [繁體中文](../zh-TW/GLITCH_CAUSES.md)
 
 Version: DVD Palgame.exe, tested in a running copy of the game. "Steam has the same" means the data files were compared, not that it was played there.
 Labels: GAME = measured in the running game; DATA = read from the .dat files; READ or CODE = seen in the program only; GUESS = not proven; FITS = the code explains what runners describe; OPEN = not explained.
@@ -58,7 +58,7 @@ At the end of each round every fighter's command and target are copied to "last 
 A menu and a fight both first make a picture of the map, then throw the map's tile pictures away (0x519B50 = 0; they come back when the menu or fight is over). One main frame does this in order: start the fight the event asked for, then look at the Esc key, then at S W E T. It does not ask again whether something was opened already. Esc newly pressed in the frame a fight starts makes the picture a second time, without tiles: crash at 0x42C2E2.
 - Tested by tapping the key every other frame while a fight starts, no incense: Esc crashed 2 of 2, E 0 of 4.
 - Keys with the same danger: Esc, / and numpad 7, +, 1 (scan codes 0x01, 0x35, 0x47, 0x4E, 0x4F). READ.
-- Why E is safe: S, W, E, T have one more check (0x4CF5F0(1000)) that probably says no while a fight is starting. FITS.
+- Why E is safe: when a fight is asked for, the game first starts the screen transition (timed effect 1000) and only then looks at the keys, in the same frame. S, W, E and T ask whether that transition is finished (0x4CF5F0) and do nothing while it runs. Esc does not ask. GAME, 狐妖女 fight, E tapped every other frame, one run each: normal game, no crash; only this check switched off in memory, E crashed at 0x42C2E2, the same place as Esc. S, W and T go through the same check, not run.
 - In 大衛魔術 a late Esc meets the monster's next attack, which is such a frame.
 - Runners see these crashes mostly as a story battle starts. FITS: a story battle is started by an event in the same way, and that is when runners press the menu key to cancel it. Story battles start by the same command and path (CODE, fade lengths in DAT_FORMATS.md). Tested on 狐妖女 (fight 2808, 2027-01-02): Esc crashed 1 of 1, same address 0x42C2E2; E did not, 0 of 1.
 

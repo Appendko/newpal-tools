@@ -1,4 +1,4 @@
-"""Shows what ADDRESSES.md says about the running New PAL, DVD or Steam version. Only reads memory.
+"""Shows what notes/en/ADDRESSES.md says about the running New PAL, DVD or Steam version. Only reads memory.
 Compare it with your screen:  python check.py"""
 import ctypes as C, ctypes.wintypes as W, subprocess, sys
 GAMES = {   # program: money, map, controlled object, objects, page, row, party list, bag list, enemy list

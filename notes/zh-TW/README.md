@@ -1,6 +1,6 @@
 # 新仙劍奇俠傳：繁體中文筆記
 
-[English](../README.md)
+[English](../en/README.md) | [回到首頁](../../README.md)
 
 | 想知道什麼 | 看哪一頁 |
 |---|---|
@@ -9,7 +9,7 @@
 | 所有機率和公式，包括煉蠱皿順序表 | [CHANCES.md](CHANCES.md) |
 | 驅魔香、十里香、99 個上限、賣東西 | [FINDINGS.md](FINDINGS.md) |
 | .dat 檔案怎麼組成，一場戰鬥怎麼寫 | [DAT_FORMATS.md](DAT_FORMATS.md) |
-| 記憶體位址，DVD 版和 Steam 版對照（英文） | [ADDRESSES.md](../ADDRESSES.md) |
+| 記憶體位址，DVD 版和 Steam 版對照（英文） | [ADDRESSES.md](../en/ADDRESSES.md) |
 
 文中的【實測】、【程式】、【資料】等標記，說明哪些在遊戲裡測過，哪些只是讀到的。多數測試在 DVD 版進行。
 

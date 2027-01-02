@@ -1,6 +1,6 @@
 # New PAL .dat formats
 
-[繁體中文](zh-TW/DAT_FORMATS.md)
+[Index](README.md) | [繁體中文](../zh-TW/DAT_FORMATS.md)
 
 Labels: DATA = checked over the whole file, CODE = read from the DVD program, GAME = seen in the running game, GUESS.
 
@@ -191,7 +191,7 @@ After the 0x200 header: 25 dwords, place of each part (from 0x200).
 | 3 | settings of 564 maps, 7 words | yes |
 | 4 | start of a new game: map 531, place, script 100 | yes |
 | 5, 6, 7, 18, 21, 22 | pointers, 4 heroes of SWD3, random fight areas (only map 37), their chance, prices, map groups | leftovers of SWD3 |
-| 8, 17, 19, 23, 24 | not read to the end | probably leftovers |
+| 8, 17, 19, 23, 24 | not read to the end | GUESS: leftovers too |
 | 20 | names of 566 maps | yes |
 
 **Person (13 words):** map, number, look (ACT), movement (QQ), direction, x, y, talk script, path, place in the path, flags, unused, "jumps to a random place every N ticks" (the code is never called).

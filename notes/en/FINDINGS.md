@@ -1,9 +1,9 @@
 # Findings: items and incense
 
-[繁體中文](zh-TW/FINDINGS.md)
+[Index](README.md) | [繁體中文](../zh-TW/FINDINGS.md)
 
 Everything here was seen in the running **DVD version** (2027-01-01). The Steam version was not tried for this page.
-Addresses are in `ADDRESSES.md`.
+Addresses are in [ADDRESSES.md](ADDRESSES.md).
 
 ## Incense
 

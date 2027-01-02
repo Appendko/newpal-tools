@@ -1,22 +1,21 @@
 # newpal-tools: 新仙劍奇俠傳 (New PAL)
 
-**[繁體中文筆記](zh-TW/README.md)**
+新仙劍奇俠傳的筆記和工具：給玩家、跑者，以及想做工具或修改遊戲的人。
+Notes and tools for New PAL: for players, speedrunners, and people who make tools or change the game.
 
-Memory addresses for people who make tools for the game: practice helpers, stream overlays, autosplitters, or programs that let an LLM play.
+| | |
+|---|---|
+| **[繁體中文筆記](notes/zh-TW/README.md)** | 傷害、機率、glitch 的原因、檔案格式 |
+| **[Notes in English](notes/en/README.md)** | Memory addresses, chances, causes of glitches, file formats |
+| **[check/check.py](check/check.py)** | 顯示執行中遊戲的金錢、地圖、隊伍和背包，只讀取。Prints money, map, position, party and bag of the running game. It only reads |
 
-- **`ADDRESSES.md`**: the addresses, DVD (2004) and Steam (2021) version side by side. Only addresses confirmed in the running game.
-- **`FINDINGS.md`**: how items and incense behave, seen in the running DVD version.
-- **`zh-TW/`**: 繁體中文版筆記，從 [zh-TW/README.md](zh-TW/README.md) 開始看。Chinese versions of the notes, plus `MECHANICS.md`, an overview for players (Chinese only).
-- **`GLITCH_CAUSES.md`**: why the known glitches work, with the addresses involved.
-- **`CHANCES.md`**: chances and formulas.
-- **`DAT_FORMATS.md`**: how the .dat files are built, and one fight record step by step.
+## check.py
+Needs Windows and Python 3 (64-bit), nothing else. Start the game, then: `python check/check.py`, and compare with your screen.
 
-Except `ADDRESSES.md` and `FINDINGS.md`, the notes also contain things that were only read from the program or the files. Labels in the text say what was tested in the game and what was only read.
+## 發現錯誤？ Is something wrong?
+請開 issue，寫下遊戲版本（主程式檔案大小）、你讀到的數字，以及畫面上看到的結果。
+Please open an issue with your game version (size of the program file), what you read and what the screen showed. Correct information matters most here.
 
-- **`check.py`**: prints money, map, position, party and bag of the running game, so you can compare them with your screen. Needs Windows and Python 3 (64-bit), nothing else. It only reads.
-
-Start the game, then: `python check.py`
-
-**Is a number wrong?** Please open an issue with your game version (size of the program file), what you read and what the screen showed. Correct information matters most here.
-
+## 說明 About
+這是玩家自製的計畫，和遊戲製作公司無關，不包含遊戲檔案。授權只涵蓋這裡的文字和程式，不包含遊戲本身。在競速中使用工具前，請先問過社群。
 This is a fan project, not connected with the makers of the game. It contains no game files. The license covers only the text and code here, not the game. Please ask your community before using tools in a speedrun.
