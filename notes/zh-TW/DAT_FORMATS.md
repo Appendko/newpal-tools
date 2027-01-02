@@ -10,7 +10,7 @@
 |---|---|---|
 | talk1-8.dat | 劇情腳本 | 結構完整；用到的 135 種指令，101 種在程式讀過或在遊戲看過、18 種只從檔案知道、16 種是猜測：[STORY_COMMANDS.md](STORY_COMMANDS.md) |
 | path1-8.dat | 人和怪物的走路腳本 | 完整：結構和所有用到的指令都懂 |
-| GFight1-4、gmon、gitem、gmagic、glevel、ghero、gmap、GeIndex | 記錄，目錄在 GeIndex | 結構完整；86 種欄位有 65 種有名稱 |
+| GFight1-4、gmon、gitem、gmagic、glevel、ghero、gmap、GeIndex | 記錄，目錄在 GeIndex | 結構完整；86 種欄位有 75 種有名稱，其中一些是推測 |
 | Fame | 1024 個 0 | 看完：寫入的是 0，讀了就丟掉。是遺留物，沒有內容 |
 | maps.dat | 人物、地圖設定、音樂、地圖名稱 | 新仙劍用到的部分都懂，見下面；5 個部分是軒轅劍參留下的，沒有讀完 |
 | gmap.dat | 戰鬥背景 | 完整 |
@@ -187,7 +187,7 @@
 | 4D–4F、53 | 合成表 |
 | 7FF2F036 | 音樂 |
 
-86 種中有 65 種有名稱，全部列在 [STORY_COMMANDS.md](STORY_COMMANDS.md)；其他只知道大小，以及由哪個函式執行。狀態、開關和旗標見 [STATUS_AND_SWITCHES.md](STATUS_AND_SWITCHES.md)。
+86 種中有 75 種有名稱（推測的有標明），全部列在 [STORY_COMMANDS.md](STORY_COMMANDS.md)；其他是文字、數字、標頭，或是沒有腳本用到的欄位。狀態、開關和旗標見 [STATUS_AND_SWITCHES.md](STATUS_AND_SWITCHES.md)。
 
 ### 一場戰鬥，一步一步看【資料：2001–2851 全部 397 場】
 一場戰鬥是 GFight1-4 裡一筆 20xx 類的記錄。劇情指令 777 寫出它的編號。戰鬥打開時，遊戲從上到下執行每一步。以 2808（狐妖女）為例：

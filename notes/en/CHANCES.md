@@ -65,14 +65,78 @@ The 身法 difference decides. **Equal 身法: nothing happens at all** (the scr
 DATA; 忘魂花 GAME. Some monsters are immune (黏怪 and some others to sleep and hold; 39 listed ones, mostly bosses, to the strong poisons and 化屍水): read, not tried.
 
 ### Strong poisons, 化屍水, 天罡戰氣, 隱蠱
-- **化屍水 does not kill by itself.** If the throw works, the target is marked (status 97). The next plain blow on it, also a critical or an attack on everybody, kills. GAME: 3 of 3 marked targets died from one plain blow, all at full HP, two of them never hurt before. A damage spell on a marked target did only its own damage and the mark stayed (GAME, once). No earlier wound is needed: the throw worked on targets with full HP.
-- **Only the normal attack command counts** (DATA: only those scripts ask for the mark): any weapon, criticals, and weapons that hit everybody. Spells and special moves (七訣劍氣, 一陽指 and so on), thrown things and poison damage do not; they do their usual damage. GAME: single-target normal attacks and one spell (天劍); the rest was not tried.
+- **化屍水 does not kill by itself.** If the throw works, the target is marked (status 97). The next plain blow on it, also a critical, kills. GAME: 3 of 3 marked targets died from one plain blow, all at full HP, two of them never hurt before. A damage spell on a marked target did only its own damage and the mark stayed (GAME, once). No earlier wound is needed: the throw worked on targets with full HP.
+- **Only the normal attack command counts, and only one that hits a single target.** GAME: sword (also with 醉仙望月步 on, real cast, 2 of 2 kills), critical hits. **Weapons that hit everybody do not work**: 11 hits with 長鞭 on a marked monster, no kill, the mark stayed. The cause (DATA): these scripts aim at the whole side but ask about "the target", which is nobody then; 玄冥寶刀 in 阿奴's hand has the same slip (not tried). Spells, special moves, thrown things and poison damage do not count either.
 - Another strong poison thrown afterwards clears the mark (DATA).
 - **無影毒 = half of the target's maximum HP, at once** (DATA, GAME: 8000 → 4000, 800 → 400).
-- **天罡戰氣 doubles it to all of the HP**, because this kind of damage is on the list that 天罡戰氣 doubles (CODE). GAME: 真羅剎鬼婆 fell from 8000 HP in one throw (status 22 set directly in memory, spell not cast).
-- 鶴頂紅 also halves the damage its victim deals; 血海棠 also doubles the damage its victim takes (CODE, not tried).
-- Most bosses are on a list of 39 monsters for which the strong poisons do nothing. 真羅剎鬼婆 is not on it: 無影毒 took half, and 化屍水 set its mark (GAME; the killing blow was not tried on this boss). Full list: [STATUS_AND_SWITCHES.md](STATUS_AND_SWITCHES.md).
+- **天罡戰氣 and 血海棠 each double 無影毒 to all of the HP.** GAME: 真羅剎鬼婆 fell from 8000 HP after a real cast of 天罡戰氣; with 血海棠 8000 instead of 4000.
+- **鶴頂紅 halves the damage its victim deals** (GAME: about 660 -> 320). **血海棠 doubles the damage its victim takes.** Both can be on one monster. Their descriptions do not say so.
+- **What 血海棠 and 天罡戰氣 double.** Both use the same list of kinds (CODE). They multiply: together x4.
+
+| Damage | plain | 血海棠 | both |
+|---|---|---|---|
+| normal attack (last boss, same save) | 268-276 | 526-532 | 1032-1052 |
+| 乾坤一擲 (fixed 2500, costs 5000 money) | 2500 | 5000 | **10000** |
+| 無影毒 (half of maximum HP) | 4000 of 8000 | 8000 | **70000 shown** on the last boss (35000 HP) |
+| thrown weapons (袖裡劍) | 170 | 340 | |
+| spells without element (天劍) | 412-437 | 408-437 | not doubled |
+| fist moves (一陽指) | 191-206 | 195-202 | not doubled |
+| element spells (天雷破, 三昧真火) | 293-301, 191-200 | 290-299, 187-200 | not doubled |
+| the poison's own loss each round | 40 or 80 | the same | not doubled |
+
+All GAME, DVD version, HP and some values set in memory, 3 or more tries each. 天罡戰氣 stayed on for 7 rounds after the round it was cast, and stays on through death.
+- **Throwing and "using" a strong poison are two different scripts** (DATA). The throw rolls the dice and asks the list of 39 monsters (almost every boss). The use script does neither: it always works. Normally only your own side can be chosen for use; the R glitch ([GLITCH_CAUSES.md](GLITCH_CAUSES.md)) turns it on the enemy. 化屍水 can only be thrown. If somebody of the party wears 五毒珠 the use script may stop (DATA, not tried).
+- GAME, both on the list of 39: 血海棠 thrown at 毒神龍 and at 水魔拜月教主 did nothing; used through R it set the poison and the double damage on both. **無影毒 through R with 天罡戰氣 on killed 水魔拜月教主 from 35000 HP in one go.** Without the doubling it takes two.
+- Most bosses are on a list of 39 monsters for which **thrown** strong poisons do nothing. 真羅剎鬼婆 is not on it (GAME). Full list: [STATUS_AND_SWITCHES.md](STATUS_AND_SWITCHES.md).
 - **隱蠱**: 3 rounds without any enemy action (GAME). It fails with 「使用失敗！！」 only while fight switch 12 is on. Only the last boss, 水魔拜月教主, turns it on, but the same script turns it off again at once (GAME: on for about one frame), so it blocks nothing. **隱蠱 works in the last fight** (GAME, DVD version, started from a save just before it, 李逍遙, 趙靈兒 and 阿奴: 9 of 9, one of them with the boss at 8000 HP). The two scripts are the same in the Steam files; not played there.
+- **靈心珠 and 「沒有效果！！」**: GAME, 小巫師 casting 咒封 for about 50 rounds: 林月如 with 靈心珠 was never sealed, and the message 「沒有效果！！」 came 10 times. 水魔拜月教主 has a move that leads to the same script (DATA, not seen in that fight).
+
+### Poison plan for bosses
+Every boss of a story fight that is on the list of 39, and 真羅剎鬼婆. Through R 無影毒 takes half of the maximum HP of any of them, all of it with 天罡戰氣 or 血海棠. GAME only for 毒神龍 and 水魔拜月教主; the rest follows from the scripts. A fight that the story ends in its own way (石長老 with 32767 HP, for example) was not tried. If 乾坤一擲 is the plan: HP / 10000 throws with both effects, so 4 for the last boss.
+Supply: 煉蠱皿, one egg per step: 三屍蠱 + 雞蛋 = 鶴頂紅, + 雞蛋 = 孔雀膽, + 雞蛋 = 血海棠, + 雞蛋 = 斷腸草, + 雞蛋 = 金蠶蠱, + 雞蛋 = 無影毒 (DATA, by the calculator; either order).
+
+| Boss | Number | HP | 身法 | Fight | Strong poison thrown |
+|---|---|---|---|---|---|
+| 羅剎鬼婆 | 667 | 4500 | 130 | 2801 | no effect |
+| 狐狸精 | 267 | 1800 | 120 | 2808 | no effect |
+| 蛇妖男 | 257 | 2200 | 80 | 2809 | no effect |
+| 智修大師 | 317 | 1800 | 37 | 2812 | no effect |
+| 殭屍王 | 447 | 5300 | 52 | 2813 | no effect |
+| 赤鬼王 | 507 | 5700 | 52 | 2814 | no effect |
+| 石長老 | 547 | 32767 | 108 | 2815, 2819 | no effect |
+| 女飛賊 | 597 | 1600 | 225 | 2816, 2817, 2849 | no effect |
+| 五毒金蟾 | 646 | 4200 | 61 | 2818 | no effect |
+| 金蟾鬼母 | 658 | 2200 | 83 | 2818 | no effect |
+| 林天南 | 677 | 10000 | 65 | 2820 | no effect |
+| 蝶精彩依 | 687 | 2190 | 63 | 2821 | no effect |
+| 人形毒娘子 | 1557 | 2400 | 70 | 2822 | no effect |
+| 六腳蜘蛛 | 757 | 32767 | 63 | 2823 | no effect |
+| 太師叔 | 887 | 3400 | 94 | 2824 | no effect |
+| 天鬼皇 | 927 | 10000 | 68 | 2825 | no effect |
+| 鎮獄明王 | 967 | 13723 | 91 | 2826 | no effect |
+| 風神龍 | 977 | 7950 | 96 | 2827 | no effect |
+| 土神龍 | 987 | 8550 | 101 | 2828 | no effect |
+| 毒神龍 | 997 | 7350 | 94 | 2829 | no effect |
+| 雷神龍 | 1007 | 8250 | 104 | 2830 | no effect |
+| 冰神龍 | 1017 | 8250 | 96 | 2831 | no effect |
+| 金神龍 | 1027 | 10000 | 106 | 2832 | no effect |
+| 火神龍 | 1037 | 9350 | 96 | 2833 | no effect |
+| 金翅鳳凰 | 1087 | 3300 | 106 | 2834 | no effect |
+| 木道人 | 1157 | 7200 | 112 | 2835 | no effect |
+| 火麒麟 | 1217 | 4900 | 112 | 2837 | no effect |
+| 水魔獸 | 1227 | 8600 | 122 | 2839 | no effect |
+| 真羅剎鬼婆 | 1607 | 8000 | 130 | 2840 | works |
+| 林月如（強） | 1537 | 5500 | 125 | 2841 | no effect |
+| 蓋羅嬌 | 1307 | 7500 | 172 | 2842 | no effect |
+| 牛鬼（地魔獸） | 1397 | 5570 | 140 | 2843 | no effect |
+| 巫王侍衛 | 1496 | 5550 | 173 | 2844 | no effect |
+| 巫王侍衛 | 1498 | 5550 | 173 | 2844 | no effect |
+| 樹妖 | 1517 | 14180 | 152 | 2845 | no effect |
+| 拜月教主 | 1527 | 30000 | 154 | 2846 | no effect |
+| 水魔拜月教主 | 1547 | 35000 | 160 | 2847 | no effect |
+| 石長老 | 1567 | 9000 | 108 | 2848 | no effect |
+| 小女飛賊 | 1577 | 32767 | 222 | 2850 | no effect |
+| 月如飛賊裝 | 1587 | 5600 | 222 | 2851 | no effect |
 
 ## Status spells
 One try only: each of these scripts ends after its first roll.

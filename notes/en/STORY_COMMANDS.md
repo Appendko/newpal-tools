@@ -163,6 +163,8 @@ Scripts of moves, items, monsters and fights use another set of numbers (hexadec
 | 200B | change a value (who, which, amount) | GAME |
 | 200C | one side acts in turn | GUESS |
 | 200D | the other side acts in turn | GUESS |
+| 200E | end of the act (sets mark 1000); exact meaning not known | GUESS |
+| 200F | the fight ends, fled or lost (sets mark 1001) | GUESS |
 | 2010 | script run for every round | GUESS |
 | 2011 | status on or off | CODE |
 | 2013 | fight mark on or off | GAME |
@@ -195,19 +197,25 @@ Scripts of moves, items, monsters and fights use another set of numbers (hexadec
 | 2033 | show a portrait (as story 216) | DATA |
 | 2034 | take the portrait away (as story 217) | DATA |
 | 2035 | close the last speech (as story 118) | CODE |
+| 2037 | stop the music (before a new track) | GUESS |
 | 2038 | sound | CODE |
+| 2039 | wait until the sound is over | GUESS |
 | 203A | add a picture to somebody | GUESS |
 | 203B | take the picture of 203A away | GUESS |
 | 203C | has this person left the fight, two ways on | CODE |
 | 203D | somebody leaves the fight | CODE |
 | 203E | put a picture or effect on somebody | GUESS |
 | 203F | take picture n of somebody away | CODE |
+| 2040 | go n steps on | CODE |
 | 2041 | give a thing or money | CODE |
 | 2042 | a thing the shop sells | DATA |
 | 2045 | learn a spell | CODE |
 | 2046 | run a story event afterwards (number) | CODE |
+| 2047 | end of a scripted act (sets mark 1002); exact meaning not known | GUESS |
+| 2048 | set a number for the place of somebody (3, who, which, number) | GUESS |
 | 2049 | start a timed effect | CODE |
 | 204A | wait until all timed effects are over | CODE |
+| 204B | put a picture or person at a place (3, who, ..., x, y) | GUESS |
 | 204C | story flag on or off | CODE |
 | 204D | combining: group of a thing | DATA |
 | 204E | combining: result of two groups | DATA |
@@ -216,4 +224,6 @@ Scripts of moves, items, monsters and fights use another set of numbers (hexadec
 | 2051 | wait n frames | CODE |
 | 2052 | asks something about somebody, two ways on | GUESS |
 | 2053 | 靈葫: thing and points | DATA |
+| 2054 | does something with the target, used once, not known | GUESS |
 | 2055 | does this person wear this thing, two ways on | GUESS |
+| F036 | play music (file name) | DATA + CODE |

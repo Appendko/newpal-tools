@@ -51,7 +51,12 @@ The quick item menu is indeed the cause, but not as "the menu is sent into the s
 
 ### 餵毒 with R — GAME
 At the end of each round every fighter's command and target are copied to "last command / last target", then the target is wiped (0xFFFFFFFF). Someone dead at that moment gets no new command, so at the end of the **next** round the old command is copied again, now with the wiped target. R then finds no target and the game fills in the default one: the enemy.
-- Needs: use the item on your own side, be dead through the end of the following round, be revived, press R. At least one more of the item must be in the bag, otherwise R becomes a normal attack.
+- Needs, step by step (GAME, last boss): 李逍遙 uses the item on somebody of his own side and **falls in that same round**; he is still down when the round ends; revive him in the next round; then press R. At least one more of the item must be in the bag, otherwise R becomes a normal attack.
+- **The others can do it only while 李逍遙 is down** (players' rule; GAME: 阿奴 with 李逍遙 standing failed in 3 of 3 tries, her stored command was empty).
+- With 天罡戰氣 on, 無影毒 used on himself takes all his HP: item and death in one step.
+- **What he wears can spoil it (GAME):** 壽葫蘆 gives 20 HP each round even to somebody who is down, so he stands up again. 七彩玉靈芝 turns poison into HP and did the same for 阿奴.
+- Used this way the strong poisons skip the roll and the list of immune monsters: see [CHANCES.md](CHANCES.md).
+- Players report that the stored command lasts into the next fight, so it can be prepared on a weak monster. Not tried.
 - Control: the same with a harmless item and no death kept the old target (himself).
 
 ### Esc crash in 大衛魔術 and at the start of a fight — GAME
