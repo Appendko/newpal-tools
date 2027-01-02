@@ -3,6 +3,9 @@
 sure: 'G' seen in the running game, 'C' read from the program or the files, '?' a guess.
 type: num, script, thing, spell, bits, text, kind, or None (shown, not editable).
 """
+from . import story
+from .commands import COMMANDS
+
 NONE = (61439, 65535)      # "nothing" where a number of a record is expected
 
 THING = {  # tag 0001: (number, value)
@@ -14,8 +17,8 @@ BASE = {5: '等級', 11: '目前經驗', 16: '最大 HP', 17: 'HP', 22: '最大 
         59: '受毒傷害 %', 65: '受風傷害 %', 71: '受雷傷害 %', 77: '受水傷害 %', 83: '受火傷害 %', 89: '受土傷害 %', 95: '特殊攻擊的靈力'}
 PERSON = {k: (v, 'num', 'G' if k in (16, 17, 22, 23, 29, 35, 41, 47, 53, 59, 65, 71, 77, 83, 89) else 'C') for k, v in BASE.items()}
 PERSON.update({
-    4: ('最高等級', 'num', '?'), 10: ('升級所需經驗', 'num', 'G'), 101: ('HP 低於幾 % 會想逃', 'num', 'C'), 107: ('連續行動 %', 'num', '?'), 125: ('靈葫點數', 'num', 'C'),
-    180: ('回合腳本', 'script', 'C'), 182: ('受傷、倒下的腳本', 'script', '?'), 187: ('攻擊腳本', 'script', 'C'), 188: ('腳本 188', 'script', '?'),
+    4: ('最高等級', 'num', '?'), 10: ('升級所需經驗', 'num', 'G'), 101: ('HP 低於幾 % 會想逃', 'num', 'C'), 107: ('同一回合再行動一次的機率 %', 'num', 'C'), 125: ('靈葫點數', 'num', 'C'),
+    180: ('招式（回合腳本）', 'script', 'C'), 182: ('受傷、倒下的腳本', 'script', '?'), 187: ('攻擊腳本', 'script', 'C'), 188: ('腳本 188', 'script', '?'),
     190: ('給的經驗', 'num', 'G'), 219: ('給的錢', 'num', 'G'), 203: ('可偷的錢', 'num', 'C'), 205: ('第一格：數量', 'num', 'G'), 206: ('第一格：東西（偷必中）', 'thing', 'G'),
     208: ('第二格：數量', 'num', 'G'), 209: ('第二格：東西（偷或掉落）', 'thing', 'G'), 211: ('第三格：數量', 'num', 'G'), 212: ('第三格：東西（只掉落）', 'thing', 'G'),
     220: ('會的法術', 'spell', 'G'), 221: ('穿的裝備', 'thing', 'C')})
@@ -26,9 +29,6 @@ DAMAGE = {  # field 2015: (kind, power)
     51: '怪物普通攻擊', 52: '怪物爆擊', 61: '怪物特殊攻擊'}
 DAMAGE_SURE = {1, 2, 5, 11, 12, 13, 16, 21, 22, 23, 24, 25, 26, 51}
 ANYONE = {0x7EFF1000: '自己', 0x7EFF1001: '對象'}
-SCRIPT = {0x2001: '執行腳本', 0x2002: '返回', 0x2004: '畫面效果', 0x2005: '放怪物', 0x2007: '選對象', 0x200B: '改變數值', 0x2011: '狀態開關', 0x2013: '顯示或隱藏一邊', 0x2014: '位置',
-          0x2015: '造成傷害', 0x2016: '計時腳本', 0x2018: '某回合執行', 0x201A: '偷竊', 0x201D: '新變數', 0x201E: '變數運算', 0x201F: '條件', 0x2022: '是不是這個人', 0x2024: '移動',
-          0x2025: '改變外觀', 0x2041: '東西或錢', 0x2045: '學會法術'}
 HEROES = {0: '李逍遙', 1: '趙靈兒', 2: '林月如', 3: '阿奴', 4: '巫后'}
 
 
@@ -53,6 +53,9 @@ ITEM_NAME = 10      # bytes of Big5. The item and equipment pages freeze the gam
 
 
 def warning(record, place, value):
+    if record.kind == 'event' and isinstance(record.fields[place].value, str):
+        lines = story.lines(record.fields[place].value)
+        return ('會排成 %d 行。原版最多 %d 行，再多的沒在遊戲裡試過' % (lines, story.MOST_LINES), True) if lines > story.MOST_LINES else None
     """(text, True when the present value is outside what works) or None"""
     field = record.fields[place]
     low, where = field.tag & 0xFFFF, group(record)
@@ -74,6 +77,9 @@ def title(record, name):
         return '%s 升到 %d 級' % (HEROES.get(hero, '主角 %d' % hero), level)
     if record.kind == 'script':
         return '腳本 %d' % record.number
+    if record.kind == 'event':
+        words = next((story.plain(f.value) for f in record.fields[1:] if isinstance(f.value, str)), '')
+        return '事件 %d%s' % (record.number, '：' + words[:24] + ('…' if len(words) > 24 else '') if words else '')
     return name or '（沒有名字）'
 
 
@@ -83,6 +89,11 @@ def describe(record, place):
     low = field.tag & 0xFFFF
     if place == 0:
         return []
+    if record.kind == 'event':
+        if low == story.MARK + story.GIFT:
+            return [(0, '給的東西', 'thing', 'G', False), (1, '幾個（負的是拿走）', 'num', 'C', False)]
+        label = {4: '對話', 6: '訊息', 90: '得到東西的訊息'}.get(low - story.MARK, '文字')
+        return [(None, label, None if '\ufffd' in field.value else 'text', 'G' if low in (story.MARK + 4, story.MARK + 90) else 'C', False)]
     if isinstance(field.value, str):
         return [(None, {0xF000: '名字', 0xF001: '說明'}.get(low, '文字'), 'text' if low in (0xF000, 0xF001) else None, 'G' if low == 0xF000 else 'C', False)]
     values = field.value
@@ -109,4 +120,18 @@ def describe(record, place):
         return [(0, '執行腳本', 'script', 'C', False)]
     if low == 0x2045 and len(values) == 2:
         return [(1, '學會法術', 'spell', 'C', False)]
-    return [(None, SCRIPT.get(low, '不明指令 %04X' % low), None, 'C' if low in SCRIPT else '?', False)]
+    if low == 0x2014 and len(values) == 3:
+        return [(1, '位置 %d：左右（x）' % values[0], 'num', 'C', False), (2, '位置 %d：上下（y）' % values[0], 'num', 'C', False)]
+    if low == 0x2018 and len(values) == 3:
+        return [(1, '第幾回合', 'num', 'C', False), (2, '那一回合執行的腳本', 'script', 'C', False)]
+    if low == 0x2041 and len(values) == 2:
+        fixed = abs(values[1]) < 0x7E000000
+        if 800 <= values[0] < 0x7E000000:
+            return [(0, '給或拿走的東西', 'thing', 'C', False), (1, '幾個（負的是拿走）', 'num' if fixed else None, 'C', False)]
+        return [(1, '給或拿走的錢', 'num' if fixed else None, 'C', False)]
+    if low == 0x2053 and len(values) == 2:
+        return [(0, '靈葫：東西', 'thing', 'C', False), (1, '靈葫：點數', 'num', 'C', False)]
+    if low == 0x204F and len(values) == 2:
+        return [(0, '煉蠱皿：蠱卵', 'thing', 'C', False), (1, '煉蠱皿：變成', 'thing', 'C', False)]
+    text, sure = COMMANDS.get(low, ('不明指令 %04X' % low, '?'))
+    return [(None, text, None, sure, False)]

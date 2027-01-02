@@ -26,10 +26,8 @@ def outgoing(record):
                 out.append((place, 'thing:%d' % values[value], label))
         if low == 0x2005 and len(values) >= 2 and person(values[0]):
             out.append((place, person(values[0]), '戰鬥裡的怪物'))
-        elif low == 0x2041 and len(values) == 2 and 800 <= values[0] < 0x7E000000:
-            out.append((place, 'thing:%d' % values[0], '給或拿走'))
-        elif low == 0x2018 and len(values) == 3:
-            out.append((place, 'script:%d' % values[2], '第 %d 回合' % values[1]))
+        elif low == 0x2042 and len(values) == 1:
+            out.append((place, 'thing:%d' % values[0], '商店賣'))
         elif low == 0x2022 and len(values) >= 2 and person(values[1]):
             out.append((place, person(values[1]), '檢查是不是這個人'))
     return out

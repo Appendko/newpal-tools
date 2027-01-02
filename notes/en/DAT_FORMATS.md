@@ -7,7 +7,7 @@ Labels: DATA = checked over the whole file, CODE = read from the DVD program, GA
 ## State
 | File | Content | State |
 |---|---|---|
-| talk1-8.dat | event scripts | structure complete; of the 135 used commands 117 are read in the program or seen in the game, 18 known only from the files, none guessed (one detail is open: what screen 144 opens): [STORY_COMMANDS.md](STORY_COMMANDS.md) |
+| talk1-8.dat | event scripts | structure complete; of the 135 used commands 117 are read in the program or seen in the game, 18 known only from the files, none guessed: [STORY_COMMANDS.md](STORY_COMMANDS.md) |
 | path1-8.dat | walking scripts of people and monsters | complete: structure and the meaning of every used command |
 | GFight1-4, gmon, gitem, gmagic, glevel, ghero, gmap, GeIndex | records, index in GeIndex | structure complete; 75 of 86 field kinds have a name, none of them guessed any more; the other 11 are text, numbers, headers or unused |
 | Fame | 1024 zero bytes | done: written as zeros, read and thrown away. A leftover, nothing in it |
@@ -127,7 +127,7 @@ Checked: sell bit = has a price in 247 of 252, throw bit = has a throw script in
 
 ### Numbers in people (tag 1001)
 4 top level, 5 level, 10/11 EXP needed/now, 16/17 max HP/HP, 22/23 max MP/MP, 29 武術, 35 靈力, 41 防禦, 47 身法, 53 吉運, 59 65 71 77 83 89 damage taken in % from poison, wind, thunder, water, fire, earth, 95 靈力 used by spell-like attacks of monsters (kinds 61-67; the same as 35 in all 160 monsters). Each has its bonus from clothes and spells under number - 3.
-180-189 scripts for the turn, 190 EXP given, 219 money given, 203 money to steal, 206 + 205 first thing to steal + count, 209 + 208 second thing (stolen or dropped), 212 + 211 dropped only, 101 may flee at this % of HP, 107 chance to start protected (status 9, name not sure), 125 靈葫 points, 220 spell, 221 worn thing.
+180 turn script = the moves of a monster (MONSTER_MOVES.md; CODE), 181-189 other scripts, 190 EXP given, 219 money given, 203 money to steal, 206 + 205 first thing to steal + count, 209 + 208 second thing (stolen or dropped), 212 + 211 dropped only, 101 may flee at this % of HP, 107 chance in % to act one more time in the same round (sets status 9; CODE), 125 靈葫 points, 220 spell, 221 worn thing.
 glevel 200000 + 100 * hero + level: what the level adds.
 
 ### Script fields known so far (tag 20xx)

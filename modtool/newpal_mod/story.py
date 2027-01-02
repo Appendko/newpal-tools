@@ -1,0 +1,173 @@
+"""Story files talk1-8.dat: the texts and gifts of every event, as records the rest of the tool can edit.
+
+File = 0x200 bytes header, a table of 1001 places (event number % 1000, the last for 1000, 2000 ...), then commands without gaps.
+Every place counts from 0x200. Command = word number (top two bits: marks), then values. Texts are Big5 and end with %Q.
+Only changed commands are replaced. The table and all jumps then follow the commands they lead to.
+"""
+import bisect
+import re
+import struct
+
+NAMES = ['talk%d.dat' % n for n in range(1, 9)]
+START = 0x200
+TABLE = 1001
+EVENT, MARK = 0xE0FF, 0xE000        # low words of the made-up tags: event number, MARK + command
+GIFT = 128
+EDIT = (1, 2, 4, 6, 90)             # commands with a text to edit
+MOST_LINES = 6                      # of the original speeches
+LONGEST = 200                       # bytes; the longest original text is checked in the tests
+CODES = re.compile(r'%(?:N|K|B|C[0-9]|S[0-9]|G[0-9])')
+
+TEXT = {1: 14, 2: 14, 3: 14, 4: 14, 5: 14, 6: 14, 89: 10, 90: 10, 194: 2}        # command: where its text starts
+LENGTH = {7: 2, 8: 4, 9: 2, 10: 6, 11: 6, 12: 8, 13: 4, 14: 4, 15: 6, 16: 8, 17: 8, 18: 4, 19: 2, 21: 8, 22: 8, 25: 4, 26: 4, 27: 14, 28: 6, 29: 6, 30: 6, 31:
+    6, 32: 10, 33: 10, 34: 4, 35: 8, 36: 8, 37: 2, 38: 4, 39: 4, 40: 8, 42: 2, 43: 2, 44: 6, 45: 6, 46: 4, 47: 4, 48: 4, 49: 4, 50: 10, 51: 2, 52: 16,
+    53: 2, 54: 6, 55: 4, 56: 4, 57: 4, 58: 10, 59: 4, 60: 2, 61: 2, 62: 18, 64: 2, 65: 4, 66: 16, 67: 4, 68: 4, 69: 4, 70: 10, 71: 6, 72: 4, 73: 8,
+    74: 2, 75: 4, 76: 6, 77: 6, 78: 4, 79: 16, 80: 2, 81: 10, 82: 6, 83: 16, 84: 6, 85: 2, 86: 10, 88: 4, 91: 4, 92: 4, 93: 4, 94: 2, 95: 2, 97: 2,
+    98: 4, 99: 4, 100: 6, 101: 4, 102: 6, 103: 6, 104: 6, 105: 2, 106: 4, 107: 6, 108: 6, 110: 6, 111: 6, 112: 2, 113: 6, 114: 8, 115: 4, 117: 6, 118:
+    4, 119: 4, 120: 10, 121: 2, 122: 2, 123: 10, 124: 2, 125: 2, 126: 10, 127: 10, 128: 6, 129: 8, 130: 8, 131: 6, 132: 8, 134: 10, 135: 2, 136: 6,
+    137: 2, 138: 14, 139: 4, 140: 6, 141: 6, 142: 8, 143: 2, 144: 4, 145: 6, 146: 6, 147: 2, 148: 2, 149: 2, 150: 6, 151: 10, 152: 2, 153: 10, 154: 4,
+    155: 2, 156: 2, 157: 8, 158: 2, 159: 2, 160: 2, 161: 4, 162: 4, 163: 8, 164: 8, 165: 10, 166: 10, 167: 8, 168: 8, 170: 2, 171: 2, 172: 2, 173: 2,
+    174: 6, 175: 2, 176: 2, 177: 2, 178: 4, 179: 10, 180: 2, 181: 8, 182: 8, 183: 8, 184: 12, 185: 12, 186: 2, 187: 2, 188: 2, 189: 2, 190: 2, 191: 4,
+    192: 2, 193: 12, 195: 8, 196: 2, 197: 8, 198: 8, 199: 8, 200: 12, 201: 12, 202: 12, 204: 12, 205: 2, 206: 4, 207: 6, 208: 6, 209: 4, 210: 2, 211:
+    2, 212: 2, 214: 2, 215: 4, 216: 10, 217: 6, 218: 10, 221: 8, 222: 8, 223: 8, 224: 8, 226: 8, 227: 6, 228: 8, 229: 8, 230: 16, 231: 16, 232: 8,
+    233: 2, 777: 4, 778: 4, 779: 6, 780: 12, 781: 4, 782: 8, 783: 8, 784: 6, 785: 4, 786: 2, 1024: 2, 1025: 2, 1026: 2}
+COUNTED = {20: (4, 6), 109: (4, 2), 116: (4, 6), 169: (4, 12)}      # start + size * the number in the first value
+JUMPS = {41: 2, 87: 2, 203: 6}       # lists of jumps, end with FF00FF00
+JUMP = {15: 2, 16: 4, 17: 4, 21: 4, 22: 4, 32: 6, 33: 6, 35: 4, 36: 4, 110: 2, 111: 2, 126: 6, 127: 6, 129: 4, 130: 4, 138: 10, 163: 4, 164: 4, 165: 6, 166:
+    6, 167: 4, 168: 4, 184: 8, 185: 8, 200: 8, 201: 8, 202: 8, 204: 8, 207: 2, 213: 10, 220: 10, 225: 10, 230: 12, 231: 12}       # command: where its jump stands
+
+
+class BadStory(Exception):
+    """A story file is not what this tool expects."""
+
+
+def _size(data, at):
+    """(number, length) of the command at `at`"""
+    word = lambda n: struct.unpack_from('<H', data, at + 2 * n)[0]
+    if word(0) == 0xFFFF:
+        return 0xFFFF, 2
+    number = word(0) & 0x3FFF
+    if number in TEXT or number == 105 and data[at + 6:at + 9] == b'\x33\x23%':
+        end = data.find(b'%Q', at + TEXT.get(number, 8))
+        if end < 0:
+            raise BadStory('text without an end')
+        return number, end + 2 - at
+    if number in (23, 24, 63, 133):
+        count, stop = {23: (1, 0xFF00), 24: (1, 0xFF00), 63: (2, 0xFF00), 133: (1, 0)}[number]
+        while word(count) != stop:
+            count += 1
+        return number, 2 * count + (6 if number in (23, 24) else 2)
+    if number in COUNTED:
+        start, size = COUNTED[number]
+        return number, start + size * (word(1) & 0x3FFF)
+    if number in JUMPS:
+        size = JUMPS[number]
+        while data[at + size:at + size + 4] != b'\x00\xff\x00\xff':
+            size += 4
+            if at + size > len(data):
+                raise BadStory('list without an end')
+        return number, size + 4
+    if number not in LENGTH:
+        raise BadStory('unknown command %d' % number)
+    return number, LENGTH[number]
+
+
+def _jumps(number, at, size):
+    """Places inside the command that hold a jump."""
+    if number in JUMP:
+        return [at + JUMP[number]]
+    if number in JUMPS:
+        return range(at + JUMPS[number], at + size - 4, 4)
+    return [at + size - 4] if number in (23, 24) else []
+
+
+class File:
+    """One talk file: data and its commands [(at, number, size)]."""
+
+    def __init__(self, data):
+        self.data = data
+        try:
+            table = struct.unpack_from('<%dI' % TABLE, data, START)
+            self.starts = {n: v + START for n, v in enumerate(table) if START + 4 * (TABLE - 1) <= v + START < len(data)}
+            self.first = at = min(self.starts.values())
+            self.commands = []
+            while at < len(data):
+                number, size = _size(data, at)
+                self.commands.append((at, number, size))
+                at += size
+        except (struct.error, ValueError):
+            raise BadStory('a story file is cut off')
+        if at != len(data):
+            raise BadStory('a story file is cut off')
+
+    def rebuild(self, changed):
+        """Bytes of the file with {at: new bytes of that command}."""
+        if not changed:
+            return self.data
+        old, out, new = self.data, bytearray(self.data[:self.first]), {}
+        places = [at for at, _, _ in self.commands]
+        for at, _, size in self.commands:
+            new[at] = len(out)
+            out += changed.get(at, old[at:at + size])
+
+        def move(target):
+            """A few jumps of the original lead into the middle of a command or nowhere: they stay as wrong as they were."""
+            if not self.first <= target + START < len(old):
+                return target
+            near = places[bisect.bisect_right(places, target + START) - 1]
+            return new[near] + target + START - near - START
+        for n in self.starts:
+            struct.pack_into('<I', out, START + 4 * n, move(self.starts[n] - START))
+        for at, number, size in self.commands:
+            for place in _jumps(number, at, size) if at not in changed else ():
+                struct.pack_into('<I', out, new[at] + place - at, move(struct.unpack_from('<I', old, place)[0]))
+        if [c[1] for c in File(bytes(out)).commands] != [c[1] for c in self.commands]:
+            raise BadStory('the changed story file reads differently')
+        return bytes(out)
+
+
+class Story:
+    """All story files. events: {event number: [(command, value, file name, at)]}, value = text or (thing, count)."""
+
+    def __init__(self, data):
+        self.files = {name: File(data[name]) for name in NAMES}
+        self.events = {}
+        for part, name in enumerate(NAMES):
+            file = self.files[name]
+            first = {}
+            for n, at in sorted(file.starts.items(), reverse=True):
+                first[at] = part * 1000 + n
+            places = sorted(first)
+            for at, number, size in file.commands:
+                if number == GIFT:
+                    value = struct.unpack_from('<2h', file.data, at + 2)
+                elif number in EDIT:
+                    value = file.data[at + TEXT[number]:at + size - 2].decode('cp950', 'replace')
+                else:
+                    continue
+                event = first[places[bisect.bisect_right(places, at) - 1]]
+                self.events.setdefault(event, []).append((number, value, name, at))
+
+    def build(self, changed):
+        """{file name: bytes}. changed: {event number: [value of every command, in order]}"""
+        new = {name: {} for name in NAMES}
+        for event, values in changed.items():
+            for (number, old, name, at), value in zip(self.events[event], values):
+                if value == old:
+                    continue
+                data = self.files[name].data
+                if number == GIFT:
+                    new[name][at] = data[at:at + 2] + struct.pack('<2h', *value)
+                else:
+                    new[name][at] = data[at:at + TEXT[number]] + value.encode('cp950') + b'%Q'
+        return {name: file.rebuild(new[name]) for name, file in self.files.items()}
+
+
+def plain(text):
+    """A text as the player reads it, in one line."""
+    return CODES.sub(lambda m: ' ' if m[0] == '%N' else '', text).strip()
+
+
+def lines(text):
+    """Lines the text takes in the speech box: 16 Chinese letters each, longer lines are broken by the game (seen in the DVD version)."""
+    return sum(max(1, -(-len(CODES.sub('', part).encode('cp950', 'replace')) // 32)) for part in text.split('%N'))

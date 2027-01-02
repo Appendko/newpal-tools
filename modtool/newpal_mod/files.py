@@ -6,9 +6,11 @@ A file = 0x200 bytes header, then records without gaps. Record = fields up to th
 import os
 import struct
 
+from . import story
+
 FILES = ['GFight1', 'GFight2', 'GFight3', 'GFight4', 'ghero', 'gmon', 'glevel', 'gitem', 'gmagic', 'gmap']
 INDEX = 'GeIndex'
-ALL = [f + '.dat' for f in FILES + [INDEX]]
+ALL = [f + '.dat' for f in FILES + [INDEX]] + story.NAMES
 END = 0x7F00FFFF
 START = 0x200
 KINDS = {0x0000: 'thing', 0x1000: 'person', 0x2000: 'script', 0x3000: 'map'}
@@ -119,8 +121,16 @@ class Database:
         for number, name in enumerate(FILES):
             self._read(number, data[name + '.dat'], starts[number])
         # the index must lead to our records exactly; this also finds a damaged or foreign index
-        if self.build()[INDEX + '.dat'] != self.index:
+        if self._build_records({})[INDEX + '.dat'] != self.index:
             raise BadFile('GeIndex.dat does not fit the other files')
+        try:
+            self.story = story.Story(data)
+        except story.BadStory as error:
+            raise BadFile(str(error))
+        for number, commands in self.story.events.items():
+            fields = [Field(story.EVENT, (number,))] + [Field(story.MARK + c, value) for c, value, _, _ in commands]
+            record = Record('event', number, -1, fields)
+            self.records[record.key] = record
         self.names = {k: next((f.value for f in r.fields if isinstance(f.value, str) and f.tag & 0xFFFF == 0xF000), '')
                       for k, r in self.records.items()}
 
@@ -199,10 +209,19 @@ class Database:
     def build(self, replaced=None):
         """Bytes of every file, with the records of `replaced` {key: Record} in place of ours."""
         replaced = replaced or {}
+        try:
+            talks = self.story.build({r.number: [f.value for f in r.fields[1:]] for r in replaced.values() if r.kind == 'event'})
+        except story.BadStory as error:
+            raise BadFile(str(error))
+        return {**self._build_records(replaced), **talks}
+
+    def _build_records(self, replaced):
         parts = {n: [self.headers[n]] for n in range(len(FILES))}
         size = {n: 0 for n in parts}
         places = {}
         for key, old in self.records.items():
+            if old.kind == 'event':
+                continue
             record = replaced.get(key, old)
             data = record.pack()
             places[(record.file, record.fields[0].tag, record.number)] = size[record.file]

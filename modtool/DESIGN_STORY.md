@@ -1,0 +1,21 @@
+# Step C: story and maps
+
+## What the data allows (checked on all 8 talk files, 2027-01-02)
+- Take apart + put together = the same bytes. With every 7th text changed in length, all commands, all table places and all 4,880 good jumps stay right, and changing back gives the original file.
+- Texts: command 4 (speech, 5,395), 6 (283), 1, 2 (notices), 90 ("得到…", 885). 194 is a film name, not for editing.
+- Gifts: 128 (thing, count), nearly always right after "得到…" (8, 9, 59, 90, 59, 14, 128). The name in that text is plain text, so the tool must change both together.
+- Bytes of text: Big5, marks %N (new line), %C5/%C6 (colour), %K, %S0; end %Q.
+- Saves keep script numbers, not places (CODE, countdown script). Still to be tested: a save made in the middle of an event.
+
+## Parts, each leaves the tool working
+1. DONE 2027-01-02, seen in the game (DVD). **Words and gifts**: new group 劇情 (one row per event, with its first words; search by words), new group 寶物 (every 128: thing and count; "得到…" follows by itself). Files talk1-8.dat.
+2. **Fights and shops in the story**: 777 (which fight, which shop), chances next to it, money 779.
+3. **People and events on maps**: where a person stands, which event; maps.dat. Needs the writer of maps.dat checked first.
+4. **Order of commands**: add, remove, move commands. Last, because mistakes here can lock the story.
+
+## Rules
+- New module `newpal_mod/story.py`, no other module knows the layout of talk files. Same undo, mod file, install, backup as the .dat records.
+- Key of a change = file, event number of the command (the nearest table start before it) and its count inside that event, never a byte position: then mod files survive changes of length.
+- Only the changed command is replaced; everything else is copied, also the 12 bad jumps of the original.
+- A text is refused when Big5 cannot write it or when a mark is broken. The page shows how long a line may be; the real limit of the speech box must be measured on the screen.
+- Install refuses when reading the new file again does not give the same list of commands.

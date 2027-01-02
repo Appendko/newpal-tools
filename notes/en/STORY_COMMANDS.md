@@ -136,7 +136,7 @@ Where the names come from: the old files of SWD3 (軒轅劍參) use the same sto
 | 167 | `CheckEquip` | if somebody wears it, go to | DATA |
 | 131 |  | learn a spell; negative number = forget it (who, spell). Used once: 李逍遙 forgets 6253 | CODE |
 | 215 |  | end the talk of this person | CODE |
-| 144 |  | "Now Loading" picture, then screen number 14; what that screen shows is not known | CODE |
+| 144 |  | back to the title screen ("Now Loading" first; the cursor is on load if a save exists). Used only in the three endings | CODE |
 | 778 |  | if 李逍遙 has full HP and MP run this event, otherwise fight script 8001 heals the whole party | CODE |
 | 780 |  | put a moving picture on the screen until 781 (slot, picture, action, x, y) | CODE |
 | 781 |  | take the picture of 780 away (slot) | CODE |
@@ -212,7 +212,7 @@ Scripts of moves, items, monsters and fights use another set of numbers (hexadec
 | 2045 | learn a spell | CODE |
 | 2046 | run a story event afterwards (number) | CODE |
 | 2047 | the fight ends without winner (mark 1002), for acted scenes | CODE |
-| 2048 | set one of ten numbers kept with a person (3, who, 0-9, number); 2, 3 = shift of the picture, the others not known | CODE |
+| 2048 | set one of ten numbers kept with a person (3, who, 0-9, number); 2, 3 = shift of the picture, 5, 6 = distance of the speech box from the speaker (x, y), the others are not used | CODE |
 | 2049 | start a timed effect | CODE |
 | 204A | wait until all timed effects are over | CODE |
 | 204B | put a person at a place (3, who, standing place or -1, x, y); -1, 0, 0 = back to their own | CODE |

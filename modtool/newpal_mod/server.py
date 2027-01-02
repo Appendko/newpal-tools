@@ -8,7 +8,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import install, links, names
+from . import install, links, lists, names, story
 from .changes import BadChange, Changes
 from .files import BadFile, Database
 
@@ -18,7 +18,7 @@ except ImportError:
     formulas = None
 
 PAGE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'page', 'index.html')
-GROUPS = [('spell', '法術'), ('item', '道具'), ('monster', '怪物'), ('hero', '主角'), ('level', '升級'), ('script', '腳本')]
+GROUPS = [('spell', '法術'), ('item', '道具'), ('monster', '怪物'), ('hero', '主角'), ('level', '升級'), ('shop', '商店'), ('fight', '戰鬥'), ('event', '劇情'), ('gift', '寶物'), ('script', '腳本')]
 DIALOG = ("import tkinter,tkinter.filedialog as f,sys;r=tkinter.Tk();r.withdraw();r.attributes('-topmost',1);"
           "sys.stdout.buffer.write((f.askdirectory(title=sys.argv[1]) or '').encode('utf-8'))")
 
@@ -57,7 +57,7 @@ class App:
 
     def _status(self):
         return {'folder': self.folder.path, 'installed': self.folder.state() is not None, 'foreign': self.folder.foreign(),
-                'about': self.changes.about, 'count': len(self.changes.edits), 'dirty': self.dirty}
+                'about': self.changes.about, 'count': self.changes.count(), 'dirty': self.dirty}
 
     def status(self):
         self._need()
@@ -66,18 +66,33 @@ class App:
     # --- looking
     def list(self, group, text=''):
         changes, text = self._need(), text.strip().lower()
-        edited = {key for key, _, _ in changes.edits}
+        edited = changes.edited()
         rows = []
         for key, record in changes.base.records.items():
-            if names.group(record) == group:
+            if group == 'gift' and record.kind == 'event':
+                self._gift_row(rows, key, record, key in edited, text)
+            elif (changes.list_kinds.get(key) if group in ('shop', 'fight') else names.group(record)) == group:
                 name = self._name(key)
-                if text in name.lower() or text == str(record.number):
+                if text in name.lower() or text == str(record.number) or record.kind == 'event' and self._says(key, text):
                     rows.append({'key': key, 'number': record.number, 'name': name, 'edited': key in edited})
         return {'rows': rows[:1000], 'all': len(rows)}
 
+    def _says(self, key, text):
+        fields = self.changes.record(key).fields if key in self.changes.edited() else self.changes.base.records[key].fields
+        return any(isinstance(f.value, str) and text in story.plain(f.value).lower() for f in fields)
+
+    def _gift_row(self, rows, key, record, edited, text):
+        """An event that gives something, named after what it gives."""
+        fields = self.changes.record(key).fields if edited else record.fields
+        given = ['%s%s' % (self.changes.name('thing:%d' % f.value[0]), '' if f.value[1] == 1 else ' × %d' % f.value[1])
+                 for f in fields[1:] if f.tag == story.MARK + story.GIFT]
+        name = '事件 %d：%s' % (record.number, '、'.join(given[:4]) + ('…' if len(given) > 4 else ''))
+        if given and (text in name.lower() or text in '、'.join(given).lower()):
+            rows.append({'key': key, 'number': record.number, 'name': name, 'edited': edited})
+
     def record(self, key):
         changes = self._need()
-        record = changes.record(key)
+        record = changes.record(key, grown=False)
         fields = []
         for place, field in enumerate(record.fields):
             for value, label, kind, sure, flip in names.describe(record, place):
@@ -90,11 +105,33 @@ class App:
                                'link': self._link(kind, now), 'note': note and note[0], 'bad': bool(note and note[1])})
         users = [{'key': k, 'name': self._name(k), 'why': why} for k, why in self._users(key)]
         places = {}
-        for place, other, why in links.outgoing(record):
+        for place, other, why in links.outgoing(changes.record(key)):
             if other in changes.base.records:
                 places.setdefault(other, {'key': other, 'name': self._name(other), 'why': why})
-        return {'key': key, 'number': record.number, 'group': names.group(record), 'name': self._name(key), 'bits': names.BITS, 'fields': fields,
+        return {'key': key, 'number': record.number, 'group': changes.list_kinds.get(key) or names.group(record), 'name': self._name(key), 'list': self._list(key), 'bits': names.BITS, 'fields': fields,
                 'users': users, 'uses': list(places.values()), 'hits': self._hits(record)}
+
+    def _list(self, key):
+        changes = self.changes
+        if key not in changes.list_kinds:
+            return None
+        spots = changes.reader.spots(changes.base.records[key])
+        return {'kind': changes.list_kinds[key], 'now': changes.entries(key), 'old': changes.entries(key, original=True), 'edited': key in changes.lists,
+                'most': lists.SHOP_MOST, 'places': [p for p in lists.PLACES if not spots or p in spots], 'spots': spots}
+
+    def choices(self, kind):
+        """What may go into a list: every thing or every monster."""
+        changes, group = self._need(), 'item' if kind == 'shop' else 'monster'
+        rows = []
+        for key, record in changes.base.records.items():
+            if names.group(record) == group and (group == 'monster' or changes.base.names.get(key)):
+                values = {f.value[0]: f.value[1] for f in changes.record(key).fields[1:] if isinstance(f.value, tuple) and len(f.value) == 2}
+                rows.append({'number': record.number, 'name': changes.name(key), 'more': '%d 錢' % values.get(9, 0) if group == 'item' else 'HP %d' % values.get(16, 0)})
+        return {'rows': rows}
+
+    def setlist(self, key, entries):
+        self._need().set_list(key, entries)
+        return self._edited()
 
     def _users(self, key):
         if self._incoming is None:
@@ -104,6 +141,12 @@ class App:
     def _name(self, key):
         """A script is named after the first thing, person or other script chain that uses it."""
         name = self.changes.name(key)
+        kind = self.changes.list_kinds.get(key)
+        if kind:
+            entries = self.changes.entries(key)
+            them = ['thing:%d' % e for e in entries] if kind == 'shop' else ['person:%d' % e[0] for e in entries]
+            words = ['%s%s' % (self.changes.name(k), ' × %d' % them.count(k) if them.count(k) > 1 else '') for k in dict.fromkeys(them)]
+            return '%s %s：%s' % ('商店' if kind == 'shop' else '戰鬥', key.split(':')[1], '、'.join(words[:4]) + ('…' if len(words) > 4 else ''))
         if key.startswith('script:'):
             users = list(dict.fromkeys(self.changes.name(k) for k, _ in self._users(key) if not k.startswith('script:')))
             if users:
@@ -119,7 +162,7 @@ class App:
     # --- editing
     def _edited(self):
         self._incoming, self.dirty = None, True
-        return {'count': len(self.changes.edits)}
+        return {'count': self.changes.count()}
 
     def set(self, key, place, value, new):
         changes = self._need()
@@ -162,7 +205,7 @@ class App:
     def restore(self, force=False):
         self._need()
         self.folder.restore(force is True)
-        self.dirty = bool(self.changes.edits)
+        self.dirty = bool(self.changes.count())
         return self._status()
 
     def export(self, folder):

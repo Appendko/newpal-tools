@@ -3,12 +3,15 @@
 For people who edit the game. A randomizer may come later as one more module that produces a list of changes.
 
 - Python 3.9 or newer, no extra packages, no `.exe`. The browser is only the screen. The program answers only on this PC (127.0.0.1, random port and key).
-- First version: numbers and names of spells, things, monsters, heroes, level-ups; damage kind and power, and number changes (equipment bonuses) in battle scripts. Not yet: story scripts, maps, new or removed records.
+- First version: numbers and names of spells, things, monsters, heroes, level-ups; damage kind and power, and number changes (equipment bonuses) in battle scripts. Second version (2027-01-02): what a shop sells and the monsters of a fight may grow and shrink; all commands have names. Not yet: story scripts, maps, new or removed records.
 
 | Module | Job |
 |---|---|
 | `files.py` | read and write the ten record files and GeIndex; untouched parts stay the same byte for byte |
 | `names.py` | what each field means, how it may be edited, how sure we are |
+| `commands.py` | names of all battle script commands (made from the notes) |
+| `story.py` | texts and gifts of the story files talk1-8.dat |
+| `lists.py` | lists that may grow: shops and the monsters of a fight |
 | `links.py` | what uses what |
 | `changes.py` | the list of edits, the mod file (JSON), building the changed files |
 | `install.py` | put into a game folder with a backup, take out again, export |

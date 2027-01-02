@@ -1,11 +1,11 @@
 """The list of edits, the mod file, and the changed files made from them.
 
-A change is {(record key, field place, value number or None for text): new value}. Places never move, because records
-and fields are not added or removed.
+A change is {(record key, field place, value number or None for text): new value}. Places count the original fields.
+Lists that may grow (what a shop sells, the monsters of a fight) are kept apart: {record key: new list}; see lists.py.
 """
 import json
 
-from . import names
+from . import lists, names, story
 from .files import BadFile, Database
 
 FORMAT = 'newpal-mod'
@@ -20,12 +20,20 @@ class BadChange(Exception):
 class Changes:
     def __init__(self, database):
         self.base = database
-        self.edits = {}
+        self.edits, self.lists = {}, {}
+        self.reader = lists.Lists(database)
+        self.list_kinds = {k: kind for k, kind in ((k, self.reader.kind(r)) for k, r in database.records.items()) if kind}
         self.about = {'name': '', 'author': '', 'note': ''}
 
     # --- reading
-    def record(self, key):
-        """The record with the edits in it."""
+    def count(self):
+        return len(self.edits) + len(self.lists)
+
+    def edited(self):
+        return {key for key, _, _ in self.edits} | set(self.lists)
+
+    def record(self, key, grown=True):
+        """The record with the edits in it. grown=False: without the changed list, so that every field keeps its place."""
         if key not in self.base.records:
             raise BadChange('沒有這筆資料：%s' % key)
         record = self.base.records[key].copy()
@@ -38,10 +46,12 @@ class Changes:
                     numbers = list(field.value)
                     numbers[value] = new
                     field.value = tuple(numbers)
+        if grown and key in self.lists:
+            record = self.reader.write(record, self.lists[key])
         return record
 
     def records(self):
-        changed = {key for key, _, _ in self.edits}
+        changed = self.edited()
         return {k: self.record(k) if k in changed else r for k, r in self.base.records.items()}
 
     def name(self, key):
@@ -76,6 +86,9 @@ class Changes:
         if kind == 'text':
             if not isinstance(new, str) or not new.strip():
                 raise BadChange('文字不能是空的')
+            if record.kind == 'event':
+                self._check_story(new)
+                return
             if len(new) > 500 or any(ord(c) < 32 for c in new) or '%' in new:
                 raise BadChange('文字太長，或有不能用的字元（例如 %）')
             try:
@@ -89,6 +102,10 @@ class Changes:
             raise BadChange('「%s」要填整數' % label)
         if abs(new) >= 0x7E000000:
             raise BadChange('數字太大')
+        if record.kind == 'event' and kind == 'num' and not 1 <= abs(new) <= 99:
+            raise BadChange('數量要在 1 到 99 之間')
+        if record.kind == 'event' and new in names.NONE:
+            raise BadChange('這裡一定要有東西')
         if kind in ('script', 'thing', 'spell') and new not in names.NONE:
             other = self.base.records.get(('script:%d' if kind == 'script' else 'thing:%d') % new)
             if other is None:
@@ -100,6 +117,26 @@ class Changes:
         if kind == 'kind' and new not in names.DAMAGE:
             raise BadChange('沒有傷害類型 %d' % new)
 
+    def _check_story(self, new):
+        rest = story.CODES.sub('', new)
+        if '%' in rest or any(ord(c) < 32 for c in rest):
+            raise BadChange('% 只能用在 %N（換行）、%C5（顏色）這類記號')
+        try:
+            size = len(new.encode('cp950'))
+        except UnicodeEncodeError as error:
+            raise BadChange('「%s」不在 Big5 裡，遊戲無法顯示' % new[error.start])
+        if size > story.LONGEST:
+            raise BadChange('文字太長（最多 %d 位元組，一個中文字算 2）' % story.LONGEST)
+
+    def _told(self, key, place):
+        """Place of the text 「得到…」 right before a gift, if it names the gift of the original."""
+        fields = self.base.records[key].fields
+        if key.startswith('event:') and fields[place].tag == story.MARK + story.GIFT and fields[place - 1].tag in (story.MARK + 90, story.MARK + 6):
+            name = self.base.names.get('thing:%d' % fields[place].value[0])
+            if name and fields[place - 1].value.endswith(name):
+                return place - 1, fields[place - 1].value[:-len(name)]
+        return None
+
     def set(self, key, place, value, new, pair=True):
         """Make one edit. The original value takes the edit away. With `pair`, max HP also sets HP (and MP)."""
         self.check(key, place, value, new)
@@ -107,6 +144,9 @@ class Changes:
             self.edits.pop((key, place, value), None)
         else:
             self.edits[(key, place, value)] = new
+        told = self._told(key, place) if pair and value == 0 else None
+        if told:
+            self.set(key, told[0], None, told[1] + self.name('thing:%d' % new), pair=False)
         partner = self.partner(key, place) if pair else None
         if partner is not None:
             self.set(key, partner, 1, new, pair=False)
@@ -124,10 +164,63 @@ class Changes:
         return None
 
     def undo(self, key, place, value):
-        self.edits.pop((key, place, value), None)
+        if value == 'list':
+            self.lists.pop(key, None)
+        else:
+            told = self._told(key, place) if value == 0 else None
+            if told:
+                self.edits.pop((key, told[0], None), None)
+            self.edits.pop((key, place, value), None)
 
     def clear(self):
         self.edits.clear()
+        self.lists.clear()
+
+    # --- lists
+    def entries(self, key, original=False):
+        """The list of a shop or a fight, as lists.py reads it."""
+        if not original and key in self.lists:
+            return [list(e) if isinstance(e, list) else e for e in self.lists[key]]
+        return self.reader.read(self.base.records[key])
+
+    def check_list(self, key, entries):
+        kind = self.list_kinds.get(key)
+        if kind is None:
+            raise BadChange('這筆資料沒有可以增減的清單')
+        if not isinstance(entries, list) or not entries:
+            raise BadChange('清單不能是空的')
+        if kind == 'shop':
+            if len(entries) > lists.SHOP_MOST:
+                raise BadChange('一間商店最多 %d 種東西（原版最長的清單）' % lists.SHOP_MOST)
+            for thing in entries:
+                other = self.base.records.get('thing:%d' % thing) if type(thing) is int else None
+                if other is None or names.group(other) != 'item':
+                    raise BadChange('沒有編號 %s 的道具' % thing)
+            return
+        used, spots = set(), self.reader.spots(self.base.records[key])
+        for entry in entries:
+            if not isinstance(entry, list) or len(entry) != 2 or any(type(n) is not int for n in entry):
+                raise BadChange('清單的內容不對')
+            monster, place = entry
+            if 'person:%d' % monster not in self.base.records or names.group(self.base.records['person:%d' % monster]) != 'monster':
+                raise BadChange('沒有編號 %d 的怪物' % monster)
+            if place not in lists.PLACES or (spots and place not in spots):
+                raise BadChange('沒有位置 %d' % place)
+            if place in used:
+                raise BadChange('位置 %d 放了兩隻怪物' % place)
+            used.add(place)
+
+    def set_list(self, key, entries):
+        self.check_list(key, entries)
+        if entries == self.entries(key, original=True):
+            self.lists.pop(key, None)
+        else:
+            self.lists[key] = [list(e) if isinstance(e, list) else e for e in entries]
+
+    def in_words(self, key, entries):
+        if self.list_kinds[key] == 'shop':
+            return '、'.join(self.name('thing:%d' % n) for n in entries)
+        return '、'.join('%s（位置 %d）' % (self.name('person:%d' % m), p) for m, p in entries)
 
     def listing(self):
         """Every edit in words, in file order."""
@@ -138,13 +231,19 @@ class Changes:
             old = self.original(key, place, value)
             out.append({'key': key, 'place': place, 'value': value, 'name': self.name(key), 'label': label,
                         'old': -old if flip else old, 'new': -new if flip else new, 'type': kind})
+        for key in sorted(self.lists, key=order.get):
+            out.append({'key': key, 'place': None, 'value': 'list', 'name': self.name(key), 'type': 'list',
+                        'label': '賣的東西' if self.list_kinds[key] == 'shop' else '怪物',
+                        'old': self.in_words(key, self.entries(key, original=True)), 'new': self.in_words(key, self.lists[key])})
         return out
 
     # --- mod file
     def to_json(self):
         rows = [{'record': key, 'field': place, 'value': value, 'what': '%s：%s' % (self.name(key), self._meaning(key, place, value)[1][1]),
                  'old': self.original(key, place, value), 'new': new}
-                for key, place, value, new in ((r['key'], r['place'], r['value'], self.edits[(r['key'], r['place'], r['value'])]) for r in self.listing())]
+                for key, place, value, new in ((r['key'], r['place'], r['value'], self.edits[(r['key'], r['place'], r['value'])]) for r in self.listing() if r['type'] != 'list')]
+        rows += [{'record': key, 'list': self.list_kinds[key], 'what': self.name(key), 'old': self.entries(key, original=True), 'new': new}
+                 for key, new in self.lists.items()]
         return json.dumps({'format': FORMAT, 'version': VERSION, **self.about, 'changes': rows}, ensure_ascii=False, indent=1)
 
     def load_json(self, text):
@@ -161,6 +260,17 @@ class Changes:
         for row in data['changes']:
             what = row.get('what', '?') if isinstance(row, dict) else '?'
             try:
+                if 'list' in row:
+                    key, old, new = row['record'], row['old'], row['new']
+                    if self.list_kinds.get(key) != row['list']:
+                        raise BadChange('這裡沒有這種清單')
+                    if self.entries(key, original=True) != old:
+                        raise BadChange('原本的清單不同')
+                    before = self.lists.get(key)
+                    self.set_list(key, new)
+                    if before is not None and before != new:
+                        problems.append('%s：蓋掉了先前的修改' % what)
+                    continue
                 key, place, value, old, new = (row[k] for k in ('record', 'field', 'value', 'old', 'new'))
                 self._meaning(key, place, value)
                 if self.original(key, place, value) != old:
@@ -181,7 +291,7 @@ class Changes:
     # --- files
     def build(self):
         """{file name: bytes} of all files, read again and compared before they are handed out."""
-        wanted = {key: self.record(key) for key in {k for k, _, _ in self.edits}}
+        wanted = {key: self.record(key) for key in self.edited()}
         out = self.base.build(wanted)
         again = Database(out)
         if list(again.records) != list(self.base.records):

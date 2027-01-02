@@ -58,6 +58,34 @@ class Edits(unittest.TestCase):
             for n in range(len(r.fields)): names.describe(r, n)
 
 
+class Lists(unittest.TestCase):
+    def setUp(self): self.c = changes.Changes(DB)
+    def test_every_list_comes_back_the_same(self):
+        kinds = list(self.c.list_kinds.values()); self.assertEqual(kinds.count('shop'), 26); self.assertGreater(kinds.count('fight'), 380)
+        for key in self.c.list_kinds: self.c.set_list(key, self.c.entries(key))
+        self.assertEqual(self.c.count(), 0); self.assertEqual(self.c.build(), RAW)
+    def test_shop(self):
+        key = 'script:58003'; old = self.c.entries(key); self.c.set_list(key, old[1:] + [3001, 3466]); d = files.Database(self.c.build())
+        self.assertEqual([f.value[0] for f in d.records[key].fields if f.tag & 0xFFFF == 0x2042], old[1:] + [3001, 3466])
+        self.assertEqual({k for k in DB.records if [(f.tag, f.value) for f in DB.records[k].fields] != [(f.tag, f.value) for f in d.records[k].fields]}, {key})
+    def test_fight(self):
+        key = 'script:2808'; self.assertEqual(self.c.entries(key), [[264, 7]]); self.c.set_list(key, [[194, 6], [194, 7], [1234, 8]]); d = files.Database(self.c.build())
+        mine = [f.value for f in d.records[key].fields if f.tag & 0xFFFF in (0x2005, 0x2048, 0x203A, 0x203E) and f.value[0 if f.tag & 0xFFFF == 0x2005 else 1] in (196, 197, 1238, 267)]
+        self.assertEqual([v for v in mine if len(v) == 2], [(196, 6), (197, 7), (1238, 8)]); self.assertIn((3, 1238, 3, 10), mine); self.assertFalse(any(267 in v for v in mine))
+    def test_refused(self):
+        for key, bad in (('script:58003', []), ('script:58003', [6401]), ('script:58003', ['3001']), ('script:58003', list(range(3001, 3001 + 20))), ('script:2808', [[194, 7], [194, 7]]),
+                         ('script:2808', [[194, 3]]), ('script:2808', [[2000, 7]]), ('script:2808', [194]), ('script:519', [1])):
+            with self.assertRaises(changes.BadChange): self.c.set_list(key, bad)
+    def test_mod_file(self):
+        self.c.set_list('script:2808', [[194, 6]]); self.c.set_list('script:58003', [3001]); self.c.set(*POWER, -20); text = self.c.to_json(); d = changes.Changes(DB); self.assertEqual(d.load_json(text), [])
+        self.assertEqual((d.edits, d.lists), (self.c.edits, self.c.lists)); self.assertEqual(d.build(), self.c.build()); self.assertEqual(len(d.listing()), 3)
+        wrong = json.loads(text); wrong['changes'][1]['old'] = [[1, 2]]; self.assertEqual(len(changes.Changes(DB).load_json(json.dumps(wrong))), 1)
+        d.undo('script:2808', None, 'list'); self.assertNotIn('script:2808', d.lists)
+    def test_other_edits_in_the_same_record(self):
+        key = 'script:2808'; n = place(key, 0x2014, 7); music = len(DB.records[key].fields) - 1; self.c.set(key, n, 1, 300); self.c.set_list(key, [[194, 6], [194, 7], [194, 8]])
+        r = files.Database(self.c.build()).records[key]; self.assertEqual(r.fields[n].value[1], 300); self.assertEqual(r.fields[-1].value, DB.records[key].fields[music].value)
+
+
 class Installing(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(); [put(os.path.join(self.dir, n), d) for n, d in RAW.items()]
@@ -107,6 +135,61 @@ class Formulas(unittest.TestCase):
         for kind, power, actor, target, seen in ((11, 10, {29: 89, 35: 56}, {}, (94, 102)), (11, 18, {29: 89, 35: 56}, {}, (148, 162)), (51, 0, {29: 70}, {41: 73}, (24, 24)), (5, 0, {29: 89}, {53: 2, 41: -13}, (144, 144)), (12, 1, {23: 273}, {}, (2423, 2496)), (22, 9, {35: 99}, {65: 0}, (1, 1))):
             d = formulas.damage(kind, power, actor, target); self.assertTrue(all(abs(s / d - 1) < .055 for s in seen), (kind, d, seen))
         self.assertIsNone(formulas.damage(73, 1, {}, {}))
+
+
+class Story(unittest.TestCase):
+    """Texts and gifts of the story files."""
+    def setUp(self):
+        from newpal_mod import story
+        self.story, self.c = story, changes.Changes(DB)
+
+    def spot(self, command):
+        for key, record in self.c.base.records.items():
+            if record.kind == 'event':
+                for place, field in enumerate(record.fields[1:], 1):
+                    if field.tag == self.story.MARK + command:
+                        yield key, place, field.value
+
+    def test_longer_and_shorter_texts_keep_every_jump(self):
+        places = [s for s in self.spot(4) if '\ufffd' not in s[2]][::9]
+        for n, (key, place, old) in enumerate(places):
+            self.c.set(key, place, None, old + '%N多一行字' if n % 2 and len(old.encode('cp950')) < 180 else '%C6短')
+        built = self.c.build()
+        for name in self.story.NAMES:
+            a, b = self.story.File(RAW[name]), self.story.File(built[name])
+            place_a = {at: n for n, (at, _, _) in enumerate(a.commands)}
+            place_b = {at: n for n, (at, _, _) in enumerate(b.commands)}
+            self.assertEqual({n: place_a.get(at) for n, at in a.starts.items()}, {n: place_b.get(at) for n, at in b.starts.items()})
+            def leads(file, where):
+                return [where.get(int.from_bytes(file.data[p:p + 4], 'little') + 0x200) for at, number, size in file.commands for p in self.story._jumps(number, at, size)]
+            self.assertEqual(leads(a, place_a), leads(b, place_b))
+
+    def test_text_follows_gift(self):
+        key, place, (thing, count) = next(s for s in self.spot(128) if self.c._told(s[0], s[1]))
+        new = 3451 if thing != 3451 else 3452
+        self.c.set(key, place, 0, new)
+        self.assertEqual(self.c.count(), 2)
+        self.assertTrue(self.c.record(key).fields[place - 1].value.endswith(self.c.name('thing:%d' % new)))
+        again = changes.Changes(DB)
+        self.assertEqual(again.load_json(self.c.to_json()), [])
+        self.assertEqual(again.edits, self.c.edits)
+        self.c.undo(key, place, 0)
+        self.assertEqual(self.c.count(), 0)
+
+    def test_bad_values(self):
+        key, place, _ = next(self.spot(4))
+        for bad in ('', '%Q', 'a%', '行\n', '字' * 101, '😀'):
+            with self.assertRaises(changes.BadChange):
+                self.c.set(key, place, None, bad)
+        key, place, _ = next(self.spot(128))
+        for value, bad in ((0, 999999), (0, 61439), (1, 0), (1, 100)):
+            with self.assertRaises(changes.BadChange):
+                self.c.set(key, place, value, bad)
+
+    def test_original_texts_fit_the_limit(self):
+        for command in self.story.EDIT:
+            for _, _, text in self.spot(command):
+                self.assertLessEqual(len(text.encode('cp950', 'replace')), self.story.LONGEST)
 
 
 if __name__ == '__main__': unittest.main()

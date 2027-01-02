@@ -32,7 +32,7 @@ For heroes 防禦 is subtracted point by point from plain blows, and 0.72 per po
 | Order in a round | by 身法. Monsters get -2 to +2 at random, heroes nothing | CODE |
 | A hero guards by themselves when hit | hero's level minus monster's: 0 or less 10 %, 1-3 15 %, 4-7 20 %, 8 or more 40 % | CODE |
 | 李逍遙 covers a friend | 20 %, when he has at least a third of his HP | CODE |
-| Monster acts again | its own number (107) in % | CODE, meaning likely |
+| Monster acts again | its own number (107) in % | CODE |
 | Monster's choice | five slots, 20 % each, chosen by its HP % and MP % | CODE |
 
 ## Fleeing
