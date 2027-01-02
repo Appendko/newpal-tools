@@ -7,9 +7,9 @@ Labels: DATA = checked over the whole file, CODE = read from the DVD program, GA
 ## State
 | File | Content | State |
 |---|---|---|
-| talk1-8.dat | event scripts | structure complete; of the 135 used commands 101 are read in the program or seen in the game, 18 known only from the files, 16 guessed: [STORY_COMMANDS.md](STORY_COMMANDS.md) |
+| talk1-8.dat | event scripts | structure complete; of the 135 used commands 117 are read in the program or seen in the game, 18 known only from the files, none guessed (one detail is open: what screen 144 opens): [STORY_COMMANDS.md](STORY_COMMANDS.md) |
 | path1-8.dat | walking scripts of people and monsters | complete: structure and the meaning of every used command |
-| GFight1-4, gmon, gitem, gmagic, glevel, ghero, gmap, GeIndex | records, index in GeIndex | structure complete; 75 of 86 field kinds have a name, some of them guesses |
+| GFight1-4, gmon, gitem, gmagic, glevel, ghero, gmap, GeIndex | records, index in GeIndex | structure complete; 75 of 86 field kinds have a name, none of them guessed any more; the other 11 are text, numbers, headers or unused |
 | Fame | 1024 zero bytes | done: written as zeros, read and thrown away. A leftover, nothing in it |
 | maps.dat | people, map settings, music, names of maps | the parts New PAL uses are known, see below; 5 parts are leftovers of SWD3, not read to the end |
 | gmap.dat | fight backgrounds | complete |
@@ -126,13 +126,13 @@ All ten files read to the last byte, 3,733 records; every record is where GeInde
 Checked: sell bit = has a price in 247 of 252, throw bit = has a throw script in 241 of 252.
 
 ### Numbers in people (tag 1001)
-4 top level, 5 level, 10/11 EXP needed/now, 16/17 max HP/HP, 22/23 max MP/MP, 29 武術, 35 靈力, 41 防禦, 47 身法, 53 吉運, 59 65 71 77 83 89 damage taken in % from poison, wind, thunder, water, fire, earth, 95 靈力 for some monster attacks. Each has its bonus from clothes and spells under number - 3.
+4 top level, 5 level, 10/11 EXP needed/now, 16/17 max HP/HP, 22/23 max MP/MP, 29 武術, 35 靈力, 41 防禦, 47 身法, 53 吉運, 59 65 71 77 83 89 damage taken in % from poison, wind, thunder, water, fire, earth, 95 靈力 used by spell-like attacks of monsters (kinds 61-67; the same as 35 in all 160 monsters). Each has its bonus from clothes and spells under number - 3.
 180-189 scripts for the turn, 190 EXP given, 219 money given, 203 money to steal, 206 + 205 first thing to steal + count, 209 + 208 second thing (stolen or dropped), 212 + 211 dropped only, 101 may flee at this % of HP, 107 chance to start protected (status 9, name not sure), 125 靈葫 points, 220 spell, 221 worn thing.
 glevel 200000 + 100 * hero + level: what the level adds.
 
 ### Script fields known so far (tag 20xx)
 01 run record | 0B who, number, amount: change a value | 11 who, status, on/off | 13 switch a mark on/off (see "One fight, step by step") | 14 place of an enemy or hero | 15 kind of hit, amount | 18 test, round, record: at a round | 1A steal | 1E op, variable, value (0 set, 1 add, 2 subtract, 3 multiply, 4 divide, 5 rest, 6 random below value, 10+n read number n of a fighter) | 1F test (0 divisible, 1 less, 2 more, 3 equal), variable, value | 22 is it this person | 24, 25 move, change look | 29-35 speech box | 41 thing or money | 45 hero learns spell | 4D-4F, 53 combining tables | 05 enemy, place | 7FF2F036 music.
-Of 86 kinds 75 have a name (some are guesses, marked so), listed in [STORY_COMMANDS.md](STORY_COMMANDS.md); the others are text, numbers and headers, or fields no script uses. Statuses, switches and flags: [STATUS_AND_SWITCHES.md](STATUS_AND_SWITCHES.md).
+Of 86 kinds 75 have a name, listed in [STORY_COMMANDS.md](STORY_COMMANDS.md); the others are text, numbers and headers, or fields no script uses. Statuses, switches and flags: [STATUS_AND_SWITCHES.md](STATUS_AND_SWITCHES.md).
 
 ### One fight, step by step (2027-01-02, DATA over all 397 fights 2001-2851; CODE where noted)
 A fight is one record of kind 20xx in GFight1-4. The event command 777 names its number. The game runs its steps from top to bottom when the fight opens. Example 2808 (狐妖女):
@@ -140,10 +140,10 @@ A fight is one record of kind 20xx in GFight1-4. The event command 777 names its
 |---|---|---|
 | 2000 | 2808 | number of the fight |
 | 2014, 8 times | (7, 268, 268) | place 7 is at x 268, y 268. Places 0-2 = party, 4-8 = monsters |
-| 2010 | 1602 | script run for every round (GUESS); 1602 in 385 of 397 |
+| 2010 | 1602 | script run for every round (CODE); 1602 in 385 of 397 |
 | 201B, 17 times | (9, 1) | switch 9 on. See below |
 | 2005 | (0, 0) (1, 1) (2, 2) (267, 7) | who stands where: 0, 1, 2 = party; monster 267 on place 7 |
-| 2048 | (3, 267, 2, 25) | moves the picture a little: who, 2 = x / 3 = y, amount (GUESS) |
+| 2048 | (3, 267, 2, 25) | moves the picture a little: who, 2 = x / 3 = y, amount (DATA) |
 | 201D, 201E | (6, 0, 100) | prepares the random numbers: 6 = random, number 0, below 100 |
 | **2013** | **(3, 1)** | **mark 3 on = no fleeing. Only in the 50 story fights 2801-2851** |
 | 2013 | (0, 1) | mark 0 on = the fight may begin. In every fight |
@@ -155,7 +155,7 @@ A fight is one record of kind 20xx in GFight1-4. The event command 777 names its
 | 0 | fight runs | the fight record |
 | 3 | no fleeing: the roll is skipped | the fight record, 50 story fights |
 | 4 | the party fled; asked when everybody is down | the flee roll, or choosing 金蟬脫殼. Never the fight record |
-| 1000, 1001, 1002 | the fight is over, and how | the program |
+| 1000, 1001, 1002 | the fight is over: won, lost, no winner (acted scenes) | the program |
 
 **Switches** (201B) are the same kind of bit: switch n = mark 1020 + n. The flee script asks 9 and 16; if one is on it says 逃跑失敗！. Switch 9 can also be turned on during a fight: 菜刀婆婆 (2049-2051) uses it to remember that she has talked. Step 2001 in those three fights calls her talk (1653). The other switches are not known.
 | | switch 9 | switch 16 | mark 3 | Fights |
@@ -195,7 +195,7 @@ After the 0x200 header: 25 dwords, place of each part (from 0x200).
 | 20 | names of 566 maps | yes |
 
 **Person (13 words):** map, number, look (ACT), movement (QQ), direction, x, y, talk script, path, place in the path, flags, unused, "jumps to a random place every N ticks" (the code is never called).
-Flags, same in all 1,371: 1000 picture runs in a loop, 0100 shadow, 4000 can be walked through, 2000 starts when touched, 0002 drawn lowest, 0020 no mouse pointer, 0010 blocks always, 0400 transparent. Same in all but 2-6: 8000 enabled, 0800 turns to the player. Likely: 0001 drawn on top, 0040 item pointer, 0200 smoke, 0004 no touch. Open: 0080.
+Flags, same in all 1,371: 1000 picture runs in a loop, 0100 shadow, 4000 can be walked through, 2000 starts when touched, 0002 drawn lowest, 0020 no mouse pointer, 0010 blocks always, 0400 transparent. Same in all but 2-6: 8000 enabled, 0800 turns to the player. Likely: 0001 drawn on top, 0040 item pointer, 0200 smoke, 0004 no touch. 0080 follower of the party (CODE: commands 211/212 look for it).
 
 **Map (7 words):** map, picture number, effects, basic speed (always 4), time per picture (8, some 6 or 15), random fight group (0 everywhere), map group (15 everywhere).
 Effects, same in all 345: 8000 clear update, 4000 clouds, 1000 birds, 0800 heat, 0200 weak sight, 0100 snow. Low 4 bits = direction of shadows (104 of 108). In New PAL: heat on 224-228, 271, 272, 276, 298, 299, 353, 798, 799; snow on 187, 191-194, 832; no clouds, birds or weak sight.

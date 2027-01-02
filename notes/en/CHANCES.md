@@ -20,10 +20,11 @@ DVD version, 2027-01-01. CODE = read from the program, DATA = read from the .dat
 | 武神 (kind 16) | as sword spells | CODE, GAME |
 | 酒神 (kind 12) | MP x 9 | CODE, GAME |
 | Poison, wind, thunder, water, fire, earth (kinds 21-26) | (7.2 x power + 靈力 / 4 + 武術 / 12) x resistance %. The resistance number (59 65 71 77 83 89) is the share taken: 100 normal, 120 more, 0 immune = 1 damage | CODE + DATA, GAME: 37 hits of all these kinds, all within -4.7 to +4.7 % of the formula |
+| Spell-like attacks of monsters (kinds 62-67: poison, wind, thunder, water, fire, earth; 61: no element) | (7.2 x power + 靈力 - 0.72 x 防禦 of the hero with clothes) x resistance %, then +-5 %. 61 has no resistance step. Below 1 it is 1 | CODE; GAME for poison: 14 hits of 水魔拜月教主 on 阿奴 at three levels, all within 5 % |
 Where the power stands: gmagic number 2 = fight script; its field 2015 = kind, power (御劍術: 519 -> 11, 10).
 | Blow of a monster with the common blow script | 80-89 % normal, else the critical version | DATA |
 
-For heroes 防禦 is subtracted point by point; their 吉運 does not protect them from plain blows.
+For heroes 防禦 is subtracted point by point from plain blows, and 0.72 per point from spell-like attacks (before the resistance %); their 吉運 does not protect them from plain blows.
 
 ## Order, guarding, extra turns
 | What | Chance / rule | Basis |

@@ -14,7 +14,7 @@ Where the names come from: the old files of SWD3 (軒轅劍參) use the same sto
 | 2 |  | speech, older form | CODE |
 | 90 | `Print` | speech, another frame | GAME |
 | 4 | `Print` | a line of speech | GAME |
-| 6 |  | speech with choices, long | GUESS |
+| 6 |  | message box: a line at a given place (who, portrait, x, y, ..., text) | CODE |
 | 7 | `DLGNoPass` | next line: slow text | DATA |
 | 8 | `DLGHoldTime` | next line: closes by itself after n frames | GAME |
 | 9 | `DLGNoCloseKey` | next line: no closing by key | DATA |
@@ -96,7 +96,7 @@ Where the names come from: the old files of SWD3 (軒轅劍參) use the same sto
 | 129 | `GetItemCount` | if the thing is there, go to | DATA |
 | 130 | `not GetItemCount` | if not, go to | DATA |
 | 168 | `not CheckEquip` | if nobody wears it, go to | DATA |
-| 132 |  | take a worn thing from a person | GUESS |
+| 132 |  | put on or take off (who, 0 on / 1 off, thing); what comes off goes back to the bag | CODE |
 | 138 | `GetRoleToPosDistance` | if near a place, go to | DATA + CODE |
 | 204 |  | if two people are near, go to | CODE |
 | 142 | `TimeLimit` | countdown (min, s, event) | GAME |
@@ -116,8 +116,8 @@ Where the names come from: the old files of SWD3 (軒轅劍參) use the same sto
 | 203 |  | go to by value | CODE |
 | 206 |  | another person is the one you steer | CODE |
 | 207 |  | if somebody follows the hero, go to | CODE |
-| 211 |  | hide all followers (or show, see 212) | GUESS |
-| 212 |  | show all followers (or hide) | GUESS |
+| 211 |  | the followers are drawn normally again (flag "transparent" off) | CODE |
+| 212 |  | the followers become transparent (flag on) | CODE |
 | 216 | `AddHead` | show a portrait (picture, face, x, y) | GAME |
 | 217 | `DelHead` | take the portrait away | GAME |
 | 28 | `ChangePath` | give a person another walking script | DATA |
@@ -126,21 +126,21 @@ Where the names come from: the old files of SWD3 (軒轅劍參) use the same sto
 | 31 |  | variable -= (not below 0) | CODE |
 | 783 |  | variable /= | CODE |
 | 32 |  | if variable >=, go to | CODE |
-| 33 |  | compare a variable and go to, probably < | GUESS |
+| 33 |  | if variable <=, go to | CODE |
 | 184 |  | as 32, for big numbers | CODE |
-| 55 |  | mark 1 for walking speed (who) | GUESS |
-| 56 |  | mark 2 for walking speed (who) | GUESS |
-| 57 |  | mark 3 for walking speed (who) | GUESS |
-| 165 |  | compare the number of a thing and go to | GUESS |
-| 166 |  | compare the number of a thing and go to | GUESS |
+| 55 |  | this person is always drawn on top (who) | CODE |
+| 56 |  | normal drawing order again (who) | CODE |
+| 57 |  | this person is always drawn lowest (who) | CODE |
+| 165 |  | if the number of a thing is >=, go to (thing, number) | CODE |
+| 166 |  | if the number of a thing is <=, or there is none, go to (thing, number) | CODE |
 | 167 | `CheckEquip` | if somebody wears it, go to | DATA |
-| 131 |  | takes a thing away, details not known | GUESS |
+| 131 |  | learn a spell; negative number = forget it (who, spell). Used once: 李逍遙 forgets 6253 | CODE |
 | 215 |  | end the talk of this person | CODE |
-| 144 |  | starts a special kind of fight, details not known | GUESS |
-| 778 |  | something with fight number 8001, details not known | GUESS |
-| 780 |  | not known | GUESS |
-| 781 |  | clears a piece of memory, use not known | GUESS |
-| 786 |  | probably the end of the game | GUESS |
+| 144 |  | "Now Loading" picture, then screen number 14; what that screen shows is not known | CODE |
+| 778 |  | if 李逍遙 has full HP and MP run this event, otherwise fight script 8001 heals the whole party | CODE |
+| 780 |  | put a moving picture on the screen until 781 (slot, picture, action, x, y) | CODE |
+| 781 |  | take the picture of 780 away (slot) | CODE |
+| 786 |  | close all speech boxes and portraits | CODE |
 | 777 | `StartBattle` | fight (2000-3000) or shop (58000 and up) | GAME |
 | 779 |  | money into a variable | CODE |
 | 1026 |  | start of a part | GAME |
@@ -161,11 +161,11 @@ Scripts of moves, items, monsters and fights use another set of numbers (hexadec
 | 2009 | wait until effects and numbers are done | CODE |
 | 200A | zoom (width and height that are seen) | CODE |
 | 200B | change a value (who, which, amount) | GAME |
-| 200C | one side acts in turn | GUESS |
-| 200D | the other side acts in turn | GUESS |
-| 200E | end of the act (sets mark 1000); exact meaning not known | GUESS |
-| 200F | the fight ends, fled or lost (sets mark 1001) | GUESS |
-| 2010 | script run for every round | GUESS |
+| 200C | script run when the whole party is down (1601 = lost) | CODE |
+| 200D | script run when all enemies are down (1600 = won) | CODE |
+| 200E | the fight ends: won (mark 1000) | CODE |
+| 200F | the fight ends: lost (mark 1001) | CODE |
+| 2010 | the round script of this fight, run every round (almost always 1602) | CODE |
 | 2011 | status on or off | CODE |
 | 2013 | fight mark on or off | GAME |
 | 2014 | place (number, x, y) | DATA |
@@ -173,7 +173,7 @@ Scripts of moves, items, monsters and fights use another set of numbers (hexadec
 | 2016 | add a script with a timer | CODE |
 | 2017 | take it away again | CODE |
 | 2018 | run at a certain round | CODE |
-| 2019 | compare a value of somebody, two ways on | GUESS |
+| 2019 | compare a value of somebody (test, who, number of the value, amount, way if true, way if not); HP against -1 = against a third of max HP | CODE |
 | 201A | steal | GAME |
 | 201B | fight switch on or off (number, 1/0) | CODE |
 | 201C | ask a fight switch (negative number: story flag), two ways on (number, 0/1, steps if yes, steps if no) | CODE |
@@ -191,39 +191,39 @@ Scripts of moves, items, monsters and fights use another set of numbers (hexadec
 | 202C | option for the next line, effect not known | CODE |
 | 202D | next line: frame fits the text (as story 105) | CODE |
 | 202E | option for the next line (as story 160) | CODE |
-| 202F | open a box for speech | GUESS |
-| 2030 | close it | GUESS |
+| 202F | open a box for speech (number, style, ..., place and size); an old box with this number goes first | CODE |
+| 2030 | close the box (number, 2 = at once) | CODE |
 | 2032 | wait for the end of the speech (as story 14) | CODE |
 | 2033 | show a portrait (as story 216) | DATA |
 | 2034 | take the portrait away (as story 217) | DATA |
 | 2035 | close the last speech (as story 118) | CODE |
-| 2037 | stop the music (before a new track) | GUESS |
+| 2037 | stop the music (before a new track) | CODE |
 | 2038 | sound | CODE |
-| 2039 | wait until the sound is over | GUESS |
-| 203A | add a picture to somebody | GUESS |
-| 203B | take the picture of 203A away | GUESS |
+| 2039 | wait until no sound is playing | CODE |
+| 203A | add a picture to somebody (2/3, who, picture, action, x, y) | CODE |
+| 203B | take the picture of 203A away | CODE |
 | 203C | has this person left the fight, two ways on | CODE |
 | 203D | somebody leaves the fight | CODE |
-| 203E | put a picture or effect on somebody | GUESS |
+| 203E | change the picture and the action of somebody (3, who, ..., picture, -1 = their own, action) | CODE |
 | 203F | take picture n of somebody away | CODE |
 | 2040 | go n steps on | CODE |
 | 2041 | give a thing or money | CODE |
 | 2042 | a thing the shop sells | DATA |
 | 2045 | learn a spell | CODE |
 | 2046 | run a story event afterwards (number) | CODE |
-| 2047 | end of a scripted act (sets mark 1002); exact meaning not known | GUESS |
-| 2048 | set a number for the place of somebody (3, who, which, number) | GUESS |
+| 2047 | the fight ends without winner (mark 1002), for acted scenes | CODE |
+| 2048 | set one of ten numbers kept with a person (3, who, 0-9, number); 2, 3 = shift of the picture, the others not known | CODE |
 | 2049 | start a timed effect | CODE |
 | 204A | wait until all timed effects are over | CODE |
-| 204B | put a picture or person at a place (3, who, ..., x, y) | GUESS |
+| 204B | put a person at a place (3, who, standing place or -1, x, y); -1, 0, 0 = back to their own | CODE |
 | 204C | story flag on or off | CODE |
 | 204D | combining: group of a thing | DATA |
 | 204E | combining: result of two groups | DATA |
 | 204F | combining: result with 蠱卵 | DATA |
-| 2050 | colour of the picture (r, g, b) | GUESS |
+| 2050 | colour of the whole picture (r, g, b) | CODE |
 | 2051 | wait n frames | CODE |
-| 2052 | asks something about somebody, two ways on | GUESS |
+| 2052 | which kind of weapon somebody holds, two ways on (who, kind, yes, no): 0 sword, 1 blade, 2 none, 3 staff, 4 whip, 5 玄冥寶刀 | CODE |
 | 2053 | 靈葫: thing and points | DATA |
-| 2054 | does something with the target, used once, not known | GUESS |
-| 2055 | does this person wear this thing, two ways on | GUESS |
+| 2054 | takes the 靈葫 points (value 125) of the target into the total of the fight | CODE |
+| 2055 | does somebody wear this thing, all six places, two ways on (who, thing, yes, no) | CODE |
 | F036 | play music (file name) | DATA + CODE |
