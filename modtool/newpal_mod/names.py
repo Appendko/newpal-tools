@@ -4,7 +4,7 @@ sure: 'G' seen in the running game, 'C' read from the program or the files, '?' 
 type: num, script, thing, spell, bits, text, kind, or None (shown, not editable).
 """
 from . import story
-from .commands import COMMANDS
+from .commands import COMMANDS, STORY
 
 NONE = (61439, 65535)      # "nothing" where a number of a record is expected
 
@@ -53,6 +53,8 @@ ITEM_NAME = 10      # bytes of Big5. The item and equipment pages freeze the gam
 
 
 def warning(record, place, value):
+    if record.kind == 'event' and value == 1 and record.fields[place].tag >= story.MONEY and record.fields[place].value[1] > story.MOST_MONEY:
+        return '超過 %d，遊戲會讀成負的：這是原版的錯誤，永遠買不成。改小就能買' % story.MOST_MONEY, True
     if record.kind == 'event' and isinstance(record.fields[place].value, str):
         lines = story.lines(record.fields[place].value)
         return ('會排成 %d 行。原版最多 %d 行，再多的沒在遊戲裡試過' % (lines, story.MOST_LINES), True) if lines > story.MOST_LINES else None
@@ -78,7 +80,7 @@ def title(record, name):
     if record.kind == 'script':
         return '腳本 %d' % record.number
     if record.kind == 'event':
-        words = next((story.plain(f.value) for f in record.fields[1:] if isinstance(f.value, str)), '')
+        words = next((story.plain(f.value) for f in record.fields[1:] if f.tag - story.MARK in story.EDIT), '')
         return '事件 %d%s' % (record.number, '：' + words[:24] + ('…' if len(words) > 24 else '') if words else '')
     return name or '（沒有名字）'
 
@@ -92,6 +94,18 @@ def describe(record, place):
     if record.kind == 'event':
         if low == story.MARK + story.GIFT:
             return [(0, '給的東西', 'thing', 'G', False), (1, '幾個（負的是拿走）', 'num', 'C', False)]
+        if low == story.MARK + story.START_FIGHT:
+            number = field.value[0]
+            if 2000 <= number < 3000:
+                return [(0, '開打：哪一場戰鬥', 'fight', 'G', False)]
+            if number >= 59000:
+                return [(None, '打開賣東西的畫面', None, 'G', False)]
+            return [(0, '打開哪一間商店', 'shop', 'G', False)] if number >= 58000 else [(0, '執行戰鬥腳本（給東西、學法術…）', 'run', 'C', False)]
+        if low - story.MONEY in story.AMOUNTS:
+            return [(1, {story.GET: '得到的錢', story.PAY: '付出的錢', story.SHORT: '錢不超過多少就走另一條路'}[low - story.MONEY], 'money', 'G' if low == story.MONEY + story.GET else 'C', False)]
+        if low - story.MARK not in story.EDIT:
+            text, sure = STORY.get(low - story.MARK, ('不明指令 %d' % (low - story.MARK), '?'))
+            return [(None, text, None, sure, False)]
         label = {4: '對話', 6: '訊息', 90: '得到東西的訊息'}.get(low - story.MARK, '文字')
         return [(None, label, None if '\ufffd' in field.value else 'text', 'G' if low in (story.MARK + 4, story.MARK + 90) else 'C', False)]
     if isinstance(field.value, str):

@@ -104,6 +104,15 @@ class Changes:
             raise BadChange('數字太大')
         if record.kind == 'event' and kind == 'num' and not 1 <= abs(new) <= 99:
             raise BadChange('數量要在 1 到 99 之間')
+        if kind == 'money':
+            if not 0 <= new <= story.MOST_MONEY:
+                raise BadChange('錢要在 0 到 %d 之間。再大的數字遊戲會讀成負的' % story.MOST_MONEY)
+            return
+        if kind in ('fight', 'shop', 'run'):
+            other = self.base.records.get('script:%d' % new)
+            if other is None or (self.list_kinds.get(other.key) != kind if kind != 'run' else other.key in self.list_kinds or not 5000 <= new < 8000):
+                raise BadChange({'fight': '沒有第 %d 場戰鬥', 'shop': '沒有第 %d 間商店', 'run': '腳本 %d 不能在這裡用'}[kind] % new)
+            return
         if record.kind == 'event' and new in names.NONE:
             raise BadChange('這裡一定要有東西')
         if kind in ('script', 'thing', 'spell') and new not in names.NONE:
@@ -128,14 +137,23 @@ class Changes:
         if size > story.LONGEST:
             raise BadChange('文字太長（最多 %d 位元組，一個中文字算 2）' % story.LONGEST)
 
-    def _told(self, key, place):
-        """Place of the text 「得到…」 right before a gift, if it names the gift of the original."""
+    def _follow(self, key, place, value, new):
+        """Edits that belong to this one: {(place, value number): new value}. A gift and the text 「得到…」 before it; a price and
+        the check before it whether the money is enough."""
+        if not key.startswith('event:') or value is None:
+            return {}
         fields = self.base.records[key].fields
-        if key.startswith('event:') and fields[place].tag == story.MARK + story.GIFT and fields[place - 1].tag in (story.MARK + 90, story.MARK + 6):
-            name = self.base.names.get('thing:%d' % fields[place].value[0])
-            if name and fields[place - 1].value.endswith(name):
-                return place - 1, fields[place - 1].value[:-len(name)]
-        return None
+        tag, old = fields[place].tag, fields[place].value
+        for near in range(place - 1, max(0, place - 5), -1):
+            other = fields[near]
+            if tag == story.MARK + story.GIFT and value == 0 and isinstance(other.value, str):
+                name = self.base.names.get('thing:%d' % old[0])
+                if name and other.tag in (story.MARK + 90, story.MARK + 6) and other.value.endswith(name):
+                    return {(near, None): other.value[:-len(name)] + self.name('thing:%d' % new)}
+                return {}
+            if tag == story.MONEY + story.PAY and other.tag == story.MONEY + story.SHORT:
+                return {(near, 1): max(new - 1, 0)} if other.value[1] == old[1] - 1 else {}
+        return {}
 
     def set(self, key, place, value, new, pair=True):
         """Make one edit. The original value takes the edit away. With `pair`, max HP also sets HP (and MP)."""
@@ -144,9 +162,8 @@ class Changes:
             self.edits.pop((key, place, value), None)
         else:
             self.edits[(key, place, value)] = new
-        told = self._told(key, place) if pair and value == 0 else None
-        if told:
-            self.set(key, told[0], None, told[1] + self.name('thing:%d' % new), pair=False)
+        for (near, part), other in (self._follow(key, place, value, new) if pair else {}).items():
+            self.set(key, near, part, other, pair=False)
         partner = self.partner(key, place) if pair else None
         if partner is not None:
             self.set(key, partner, 1, new, pair=False)
@@ -167,10 +184,10 @@ class Changes:
         if value == 'list':
             self.lists.pop(key, None)
         else:
-            told = self._told(key, place) if value == 0 else None
-            if told:
-                self.edits.pop((key, told[0], None), None)
-            self.edits.pop((key, place, value), None)
+            new = self.edits.pop((key, place, value), None)
+            for (near, part), other in (self._follow(key, place, value, new) if new is not None else {}).items():
+                if self.edits.get((key, near, part)) == other:
+                    del self.edits[(key, near, part)]
 
     def clear(self):
         self.edits.clear()

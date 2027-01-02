@@ -27,11 +27,14 @@ Labels: DATA = checked over the whole file, CODE = read from the DVD program, GA
 - 1024 ... 1025 = do several commands in the same frame (CODE).
 - 52 = colour: from r g b to r g b in n frames (-30 = black), 53 waits for it. 67 = wait in milliseconds (CODE: compared with the clock of the main frame).
 - 777: 2000-3000 = fight of that number, 0xE290 and up = shop, others are carried out at once without a fight (CODE).
+- Money: 779 (0,0) copies it to variable 0, 30 adds, 31 takes away (not below 0), 33 jumps if it is not more than a number, 779 (0,1) copies it back. Amounts are signed 16-bit numbers, so 32767 is the most: 40,000 taken away gave 25,536 more (GAME). The story gives 60,000 as 30,000 and 30,000 (event 612).
 - Values of people (197-203): who, which (1 or 2), number. 29-33, 181-185, 782, 783: script variables at 0x50F1B8.
 
 ### Mistakes in the game's own files — DATA
 - Event 1066 (talk2, 守衛：族長還沒開完會嗎？): with flag 155 on it jumps to 0x62A, inside the table of places. Flag 155 is set in event 1069 (麒麟老人). The same in Steam's original file. No person using this event was found in maps.dat or in the scripts, so perhaps never reached. Not tried in the game.
 - 11 jumps of command 200 in talk3 and talk4 go to wrong places.
+
+- Event 1400 (引路蜂商人 in 試煉之窟, price 64,000): the price is over 32767, so the check reads it as a negative number and always says you have too little money. You can never buy there. CODE and DATA, the same numbers in Steam's file; not tried in the game.
 
 ### Story battles — DATA + CODE
 Numbers 2801-2851. They start with the same command 777 as walking monsters, so by the same way through the main frame: the Esc crash (GLITCH_CAUSES.md) applies to them (GAME, fight 2808).

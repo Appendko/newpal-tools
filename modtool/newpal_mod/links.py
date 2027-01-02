@@ -20,10 +20,12 @@ def outgoing(record):
         for value, label, kind, _, _ in names.describe(record, place):
             if value is None or values[value] in names.NONE:
                 continue
-            if kind == 'script':
+            if kind in ('script', 'fight', 'shop', 'run'):
                 out.append((place, 'script:%d' % values[value], label))
             elif kind in ('thing', 'spell') and values[value] > 0:
                 out.append((place, 'thing:%d' % values[value], label))
+        if record.kind == 'event':
+            continue
         if low == 0x2005 and len(values) >= 2 and person(values[0]):
             out.append((place, person(values[0]), '戰鬥裡的怪物'))
         elif low == 0x2042 and len(values) == 1:

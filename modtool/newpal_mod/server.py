@@ -71,6 +71,8 @@ class App:
         for key, record in changes.base.records.items():
             if group == 'gift' and record.kind == 'event':
                 self._gift_row(rows, key, record, key in edited, text)
+            elif group == 'event' and record.kind == 'event' and not any(story.editable(f.tag) for f in record.fields):
+                continue
             elif (changes.list_kinds.get(key) if group in ('shop', 'fight') else names.group(record)) == group:
                 name = self._name(key)
                 if text in name.lower() or text == str(record.number) or record.kind == 'event' and self._says(key, text):
@@ -81,11 +83,20 @@ class App:
         fields = self.changes.record(key).fields if key in self.changes.edited() else self.changes.base.records[key].fields
         return any(isinstance(f.value, str) and text in story.plain(f.value).lower() for f in fields)
 
+    def _given(self, thing, count):
+        return '%s%s' % (self.changes.name('thing:%d' % thing), '' if count == 1 else ' × %d' % count)
+
     def _gift_row(self, rows, key, record, edited, text):
         """An event that gives something, named after what it gives."""
         fields = self.changes.record(key).fields if edited else record.fields
-        given = ['%s%s' % (self.changes.name('thing:%d' % f.value[0]), '' if f.value[1] == 1 else ' × %d' % f.value[1])
-                 for f in fields[1:] if f.tag == story.MARK + story.GIFT]
+        given = []
+        for f in fields[1:]:
+            if f.tag == story.MARK + story.GIFT:
+                given.append(self._given(*f.value))
+            elif f.tag in (story.MONEY + story.GET, story.MONEY + story.PAY):
+                given.append('%s %d 錢' % ('得到' if f.tag == story.MONEY + story.GET else '付', f.value[1]))
+            elif f.tag == story.MARK + story.START_FIGHT and 'script:%d' % f.value[0] in self.changes.base.records:
+                given += [self._given(*g.value) for g in self.changes.record('script:%d' % f.value[0]).fields if g.tag & 0xFFFF == 0x2041 and g.value[0] >= 800 and abs(g.value[1]) < 1000]
         name = '事件 %d：%s' % (record.number, '、'.join(given[:4]) + ('…' if len(given) > 4 else ''))
         if given and (text in name.lower() or text in '、'.join(given).lower()):
             rows.append({'key': key, 'number': record.number, 'name': name, 'edited': edited})
@@ -147,6 +158,10 @@ class App:
             them = ['thing:%d' % e for e in entries] if kind == 'shop' else ['person:%d' % e[0] for e in entries]
             words = ['%s%s' % (self.changes.name(k), ' × %d' % them.count(k) if them.count(k) > 1 else '') for k in dict.fromkeys(them)]
             return '%s %s：%s' % ('商店' if kind == 'shop' else '戰鬥', key.split(':')[1], '、'.join(words[:4]) + ('…' if len(words) > 4 else ''))
+        if key.startswith('event:') and '：' not in name:      # no words: named after its fight (walking monsters)
+            fight = next((f.value[0] for f in self.changes.record(key).fields if f.tag == story.MARK + story.START_FIGHT), None)
+            if fight is not None and self.changes.list_kinds.get('script:%d' % fight):
+                name += '：' + self._name('script:%d' % fight)
         if key.startswith('script:'):
             users = list(dict.fromkeys(self.changes.name(k) for k, _ in self._users(key) if not k.startswith('script:')))
             if users:
@@ -154,9 +169,9 @@ class App:
         return name
 
     def _link(self, kind, now):
-        if kind not in ('script', 'thing', 'spell') or now in names.NONE:
+        if kind not in ('script', 'thing', 'spell', 'fight', 'shop', 'run') or now in names.NONE:
             return None
-        key = ('script:%d' if kind == 'script' else 'thing:%d') % now
+        key = ('thing:%d' if kind in ('thing', 'spell') else 'script:%d') % now
         return {'key': key, 'name': self._name(key)} if key in self.changes.base.records else None
 
     # --- editing

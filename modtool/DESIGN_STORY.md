@@ -9,13 +9,13 @@
 
 ## Parts, each leaves the tool working
 1. DONE 2027-01-02, seen in the game (DVD). **Words and gifts**: new group 劇情 (one row per event, with its first words; search by words), new group 寶物 (every 128: thing and count; "得到…" follows by itself). Files talk1-8.dat.
-2. **Fights and shops in the story**: 777 (which fight, which shop), chances next to it, money 779.
+2. DONE 2027-01-02, seen in the game (DVD). **Fights, shops and money in the story**: 777 (which fight, which shop, or a battle script that gives something); 30 / 31 / 33 between 779 (0,0) and 779 (0,1) = money given, paid, and the check before paying. The amount is a signed number of 16 bits: 32767 is the most.
 3. **People and events on maps**: where a person stands, which event; maps.dat. Needs the writer of maps.dat checked first.
 4. **Order of commands**: add, remove, move commands. Last, because mistakes here can lock the story.
 
 ## Rules
 - New module `newpal_mod/story.py`, no other module knows the layout of talk files. Same undo, mod file, install, backup as the .dat records.
-- Key of a change = file, event number of the command (the nearest table start before it) and its count inside that event, never a byte position: then mod files survive changes of length.
+- Key of a change = file, event number of the command (the nearest table start before it) and its count among ALL commands of that event (changed in part 2, so that later parts do not shift it), never a byte position: then mod files survive changes of length.
 - Only the changed command is replaced; everything else is copied, also the 12 bad jumps of the original.
 - A text is refused when Big5 cannot write it or when a mark is broken. The page shows how long a line may be; the real limit of the speech box must be measured on the screen.
 - Install refuses when reading the new file again does not give the same list of commands.

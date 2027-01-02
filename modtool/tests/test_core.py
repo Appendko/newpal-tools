@@ -165,11 +165,11 @@ class Story(unittest.TestCase):
             self.assertEqual(leads(a, place_a), leads(b, place_b))
 
     def test_text_follows_gift(self):
-        key, place, (thing, count) = next(s for s in self.spot(128) if self.c._told(s[0], s[1]))
+        key, place, (thing, count) = next(s for s in self.spot(128) if self.c._follow(s[0], s[1], 0, 3451))
         new = 3451 if thing != 3451 else 3452
         self.c.set(key, place, 0, new)
         self.assertEqual(self.c.count(), 2)
-        self.assertTrue(self.c.record(key).fields[place - 1].value.endswith(self.c.name('thing:%d' % new)))
+        self.assertTrue(any(isinstance(f.value, str) and f.value.endswith(self.c.name('thing:%d' % new)) for f in self.c.record(key).fields[place - 4:place]))
         again = changes.Changes(DB)
         self.assertEqual(again.load_json(self.c.to_json()), [])
         self.assertEqual(again.edits, self.c.edits)
@@ -185,6 +185,54 @@ class Story(unittest.TestCase):
         for value, bad in ((0, 999999), (0, 61439), (1, 0), (1, 100)):
             with self.assertRaises(changes.BadChange):
                 self.c.set(key, place, value, bad)
+
+    def money(self, command):
+        for key, record in self.c.base.records.items():
+            if record.kind == 'event':
+                for place, field in enumerate(record.fields[1:], 1):
+                    if field.tag == self.story.MONEY + command:
+                        yield key, place, field.value
+
+    def test_price_takes_its_check_along(self):
+        key, place, (_, old) = next(s for s in self.money(self.story.PAY) if self.c._follow(s[0], s[1], 1, 7))
+        self.c.set(key, place, 1, 30000)
+        self.assertEqual(sorted(self.c.edits.values()), [29999, 30000])
+        again = changes.Changes(files.Database(self.c.build()))
+        self.assertEqual(again.base.records[key].fields[place].value, (0, 30000))
+        self.c.undo(key, place, 1)
+        self.assertEqual(self.c.count(), 0)
+
+    def test_fights_shops_and_money_change_only_their_bytes(self):
+        fight = next(s for s in self.spot(777) if 2000 <= s[2][0] < 3000 and s[2][0] != 2220)
+        shop = next(s for s in self.spot(777) if s[2][0] >= 58000 and s[2][0] != 58003)
+        get = next(self.money(self.story.GET))
+        short = next(self.money(self.story.SHORT))
+        for (key, place, _), value, new in ((fight, 0, 2220), (shop, 0, 58003), (get, 1, 32767), (short, 1, 12)):
+            self.c.set(key, place, value, new)
+        built = self.c.build()
+        for name in self.story.NAMES:
+            self.assertEqual(len(built[name]), len(RAW[name]))
+        different = sum(a != b for n in self.story.NAMES for a, b in zip(built[n], RAW[n]))
+        self.assertTrue(4 <= different <= 8, different)
+        for (key, place, _), value, bad in ((fight, 0, 58003), (fight, 0, 5234), (shop, 0, 2220), (shop, 0, 1), (get, 1, 32768), (get, 1, -1)):
+            with self.assertRaises(changes.BadChange):
+                self.c.set(key, place, value, bad)
+
+    def test_list_shows_only_events_with_something_to_edit(self):
+        from newpal_mod import server
+        app = server.App()
+        app.changes = self.c
+        found = app.list('event')
+        self.assertEqual(found['all'], sum(any(self.story.editable(f.tag) for f in r.fields) for r in DB.records.values() if r.kind == 'event'))
+        self.assertTrue(1800 < found['all'] < 5000, found['all'])
+        self.assertEqual(app.list('event', '納命來')['all'], 1)
+
+    def test_every_command_has_a_name(self):
+        from newpal_mod import names
+        for record in DB.records.values():
+            if record.kind == 'event':
+                for place in range(1, len(record.fields)):
+                    self.assertNotIn('不明指令', names.describe(record, place)[0][1])
 
     def test_original_texts_fit_the_limit(self):
         for command in self.story.EDIT:

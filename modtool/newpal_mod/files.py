@@ -128,7 +128,7 @@ class Database:
         except story.BadStory as error:
             raise BadFile(str(error))
         for number, commands in self.story.events.items():
-            fields = [Field(story.EVENT, (number,))] + [Field(story.MARK + c, value) for c, value, _, _ in commands]
+            fields = [Field(story.EVENT, (number,))] + [Field(tag, value) for tag, value, _, _ in commands]
             record = Record('event', number, -1, fields)
             self.records[record.key] = record
         self.names = {k: next((f.value for f in r.fields if isinstance(f.value, str) and f.tag & 0xFFFF == 0xF000), '')

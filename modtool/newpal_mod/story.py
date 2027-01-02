@@ -12,7 +12,12 @@ NAMES = ['talk%d.dat' % n for n in range(1, 9)]
 START = 0x200
 TABLE = 1001
 EVENT, MARK = 0xE0FF, 0xE000        # low words of the made-up tags: event number, MARK + command
-GIFT = 128
+GIFT, START_FIGHT, PURSE = 128, 777, 779
+STOP = 999                          # stands for FFFF, the end of a part
+GET, PAY, SHORT = 30, 31, 33           # variable += amount, -= amount, <= amount: jump
+AMOUNTS = (GET, PAY, SHORT)
+MOST_MONEY = 32767                  # the game reads the amount as a signed number of 16 bits (40000 taken away gave 25536 more)
+MONEY = 0xF000                      # the same three while the variable holds the money: MONEY + command
 EDIT = (1, 2, 4, 6, 90)             # commands with a text to edit
 MOST_LINES = 6                      # of the original speeches
 LONGEST = 200                       # bytes; the longest original text is checked in the tests
@@ -100,9 +105,9 @@ class File:
         if at != len(data):
             raise BadStory('a story file is cut off')
 
-    def rebuild(self, changed):
-        """Bytes of the file with {at: new bytes of that command}."""
-        if not changed:
+    def rebuild(self, changed, amounts=()):
+        """Bytes of the file with {at: new bytes of that command, } and {at: new bytes right after the command number}."""
+        if not changed and not amounts:
             return self.data
         old, out, new = self.data, bytearray(self.data[:self.first]), {}
         places = [at for at, _, _ in self.commands]
@@ -121,46 +126,64 @@ class File:
         for at, number, size in self.commands:
             for place in _jumps(number, at, size) if at not in changed else ():
                 struct.pack_into('<I', out, new[at] + place - at, move(struct.unpack_from('<I', old, place)[0]))
+        for at in amounts:
+            out[new[at] + 2:new[at] + 2 + len(amounts[at])] = amounts[at]
         if [c[1] for c in File(bytes(out)).commands] != [c[1] for c in self.commands]:
             raise BadStory('the changed story file reads differently')
         return bytes(out)
 
 
 class Story:
-    """All story files. events: {event number: [(command, value, file name, at)]}, value = text or (thing, count)."""
+    """All story files. events: {event number: [(tag, value, file name, at)]}, every command of the event in order.
+
+    value: text, or numbers. Commands that hold jumps have no value: jumps follow by themselves.
+    """
 
     def __init__(self, data):
         self.files = {name: File(data[name]) for name in NAMES}
         self.events = {}
         for part, name in enumerate(NAMES):
-            file = self.files[name]
-            first = {}
+            file, first = self.files[name], {}
             for n, at in sorted(file.starts.items(), reverse=True):
                 first[at] = part * 1000 + n
-            places = sorted(first)
+            places, turn, money = sorted(first), -1, False
             for at, number, size in file.commands:
-                if number == GIFT:
-                    value = struct.unpack_from('<2h', file.data, at + 2)
-                elif number in EDIT:
+                while turn + 1 < len(places) and at >= places[turn + 1]:
+                    turn, money = turn + 1, False
+                tag, value = MARK + (number if number != 0xFFFF else STOP), ()
+                if number in TEXT:
                     value = file.data[at + TEXT[number]:at + size - 2].decode('cp950', 'replace')
-                else:
-                    continue
-                event = first[places[bisect.bisect_right(places, at) - 1]]
-                self.events.setdefault(event, []).append((number, value, name, at))
+                elif number in AMOUNTS:
+                    value = struct.unpack_from('<2H', file.data, at + 2)
+                    if money and value[0] == 0:
+                        tag = MONEY + number
+                elif number not in COUNTED and number != 0xFFFF and not len(_jumps(number, at, size)):
+                    value = struct.unpack_from('<%dh' % (size // 2 - 1), file.data, at + 2)
+                if number == PURSE:         # (0, 0) money into variable 0, (0, 1) back
+                    money = value == (0, 0)
+                elif number == START_FIGHT:
+                    value = struct.unpack_from('<H', file.data, at + 2)
+                self.events.setdefault(first[places[max(turn, 0)]], []).append((tag, value, name, at))
 
     def build(self, changed):
         """{file name: bytes}. changed: {event number: [value of every command, in order]}"""
-        new = {name: {} for name in NAMES}
+        new, amounts = {name: {} for name in NAMES}, {name: {} for name in NAMES}
         for event, values in changed.items():
-            for (number, old, name, at), value in zip(self.events[event], values):
+            for (tag, old, name, at), value in zip(self.events[event], values):
                 if value == old:
                     continue
                 data = self.files[name].data
-                if number == GIFT:
+                if isinstance(old, str):
+                    new[name][at] = data[at:at + TEXT[tag - MARK]] + value.encode('cp950') + b'%Q'
+                elif tag == MARK + GIFT:
                     new[name][at] = data[at:at + 2] + struct.pack('<2h', *value)
+                elif tag == MARK + START_FIGHT:
+                    new[name][at] = data[at:at + 2] + struct.pack('<H', *value)
+                elif tag - MONEY in AMOUNTS:
+                    amounts[name][at] = struct.pack('<2H', *value)
                 else:
-                    new[name][at] = data[at:at + TEXT[number]] + value.encode('cp950') + b'%Q'
-        return {name: file.rebuild(new[name]) for name, file in self.files.items()}
+                    raise BadStory('command %X cannot be changed' % tag)
+        return {name: file.rebuild(new[name], amounts[name]) for name, file in self.files.items()}
 
 
 def plain(text):
@@ -171,3 +194,8 @@ def plain(text):
 def lines(text):
     """Lines the text takes in the speech box: 16 Chinese letters each, longer lines are broken by the game (seen in the DVD version)."""
     return sum(max(1, -(-len(CODES.sub('', part).encode('cp950', 'replace')) // 32)) for part in text.split('%N'))
+
+
+def editable(tag):
+    """Is there something to change in a command with this tag?"""
+    return tag >= MONEY or tag - MARK in EDIT or tag - MARK in (GIFT, START_FIGHT)
