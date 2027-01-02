@@ -1,7 +1,7 @@
 """python tests/test_core.py GAMEFOLDER   The game folder is only read; everything is written to a temporary folder."""
 import json, os, shutil, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from newpal_mod import changes, files, formulas, install, links, names, places
+from newpal_mod import changes, files, formulas, install, links, names, places, story
 GAME = sys.argv.pop(1) if len(sys.argv) > 1 else os.environ.get('NEWPAL_DATA', '')
 def read(p):
     with open(p, 'rb') as f: return f.read()
@@ -146,6 +146,15 @@ class Formulas(unittest.TestCase):
 
 class Story(unittest.TestCase):
     """Texts and gifts of the story files."""
+    def test_tables_end_at_the_first_event(self):
+        """talk1 and talk4 have 701 numbers; event 100 (a new game) comes right after them and must stay whole when texts grow."""
+        db = files.Database({n: open(os.path.join(GAME, n), 'rb').read() for n in files.ALL})
+        self.assertEqual([story.table_length(db.story.files[n].data) for n in story.NAMES], [701, 1001, 1001, 701] + [1001] * 4)
+        changed = {e: [v + '好' if isinstance(v, str) and '\ufffd' not in v and t - story.MARK != 194 else v for t, v, _, _ in c] for e, c in db.story.events.items()}
+        again = story.Story({**{n: f.data for n, f in db.story.files.items()}, **db.story.build(changed)})
+        for event, commands in again.events.items():
+            self.assertEqual([c[1] for c in commands], changed[event], event)
+
     def setUp(self):
         from newpal_mod import story
         self.story, self.c = story, changes.Changes(DB)

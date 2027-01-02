@@ -1,5 +1,6 @@
 """Tests of the randomizer. python tests/test_random.py GAME_FOLDER [FIRST_SEED HOW_MANY]   (GAME_FOLDER is only read)"""
 import os
+import struct
 import sys
 import unittest
 
@@ -90,6 +91,22 @@ class Layer(unittest.TestCase):
         self.c.undo('random', None, 'random')
         self.assertEqual((self.c.count(), values(self.c.base)), (0, values(DB)))
         self.assertEqual(self.c.build(), DB.data)
+
+    def test_boxes(self):
+        """A text too long for its box is shown again and again and the thing never comes: every box must fit."""
+        for seed in ('newpal-1', 't33841', 't391256'):
+            self.c.set_random(randomize.settings(seed))
+            new, old, seen = files.Database(self.c.build()).story, DB.story, 0
+            for name, file in list(new.files.items()) + list(old.files.items()):        # the head holds the size
+                self.assertEqual(struct.unpack_from('<2H', file.data, 2), story.stored_size(len(file.data)), name)
+            for event, commands in new.events.items():
+                for (tag, text, name, at), (_, before, _, _) in zip(commands, old.events[event]):
+                    number = tag - story.MARK
+                    if isinstance(text, str) and text != before and number in (4, 6, 90):
+                        size = struct.unpack_from('<2H', new.files[name].data, at + (6 if number == 90 else 10))
+                        self.assertTrue(story.fits(text, *size), (seed, event, text, size))
+                        seen += 1
+            self.assertGreater(seen, 500)
 
     def test_groups_are_apart(self):
         """Switching a group off leaves the others as they were."""

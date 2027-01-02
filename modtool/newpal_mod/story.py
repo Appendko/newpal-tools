@@ -42,6 +42,9 @@ JUMP = {15: 2, 16: 4, 17: 4, 21: 4, 22: 4, 32: 6, 33: 6, 35: 4, 36: 4, 110: 2, 1
     6, 167: 4, 168: 4, 184: 8, 185: 8, 200: 8, 201: 8, 202: 8, 204: 8, 207: 2, 213: 10, 220: 10, 225: 10, 230: 12, 231: 12}       # command: where its jump stands
 
 
+CHEST, BOXES = 90, (4, 6)           # the text of a chest brings the size of its box; speech with a box of fixed size
+
+
 class BadStory(Exception):
     """A story file is not what this tool expects."""
 
@@ -112,14 +115,32 @@ def meaning(data, at, number, size, money):
     return tag, value
 
 
+def table_length(data):
+    """The table of events ends where the first event begins: 701 numbers in talk1 and talk4, 1001 in the others.
+    What follows must not be taken for the table: in talk1 it is event 100, which starts a new game."""
+    length, n = TABLE, 1
+    while n < length:
+        place = struct.unpack_from('<I', data, START + 4 * n)[0]
+        if 4 * n < place < 4 * length:
+            length = place // 4
+        n += 1
+    return length
+
+
+def stored_size(size):
+    """The head of a story file is that of a DOS program and holds the size of the file: bytes in the last block of 512, number of blocks.
+    True for all files of the original. The game also runs with a wrong one (seen), but the file should stay true."""
+    return size % 512, -(-size // 512)
+
+
 class File:
     """One talk file: data and its commands [(at, number, size)]."""
 
     def __init__(self, data):
         self.data = data
         try:
-            table = struct.unpack_from('<%dI' % TABLE, data, START)
-            self.starts = {n: v + START for n, v in enumerate(table) if START + 4 * (TABLE - 1) <= v + START < len(data)}
+            table = struct.unpack_from('<%dI' % table_length(data), data, START)
+            self.starts = {n: v + START for n, v in enumerate(table) if START + 4 * len(table) <= v + START < len(data)}
             self.first = at = min(self.starts.values())
             self.commands = []
             while at < len(data):
@@ -178,6 +199,7 @@ class File:
             if at not in new:
                 continue
             out[new[at] + 2:new[at] + 2 + len(amounts[at])] = amounts[at]
+        struct.pack_into('<2H', out, 2, *stored_size(len(out)))
         if [c[1] for c in File(bytes(out)).commands] != wanted:
             raise BadStory('the changed story file reads differently')
         return bytes(out)
@@ -214,7 +236,14 @@ class Story:
                     continue
                 data = self.files[name].data
                 if isinstance(old, str):
-                    new[name][at] = data[at:at + TEXT[tag - MARK]] + value.encode('cp950') + b'%Q'
+                    head = bytearray(data[at:at + TEXT[tag - MARK]])
+                    if tag - MARK == CHEST:
+                        struct.pack_into('<2H', head, 6, *chest_box(value))
+                    elif tag - MARK in BOXES:
+                        size = struct.unpack_from('<2H', head, 10)
+                        if fits(old, *size) and not fits(value, *size):     # a short box with a longer text now
+                            struct.pack_into('<2H', head, 10, *(max(pair) for pair in zip(size, chest_box(value))))
+                    new[name][at] = bytes(head) + value.encode('cp950') + b'%Q'
                 elif tag == MARK + GIFT:
                     new[name][at] = data[at:at + 2] + struct.pack('<2h', *value)
                 elif tag == MARK + START_FIGHT:
@@ -238,6 +267,16 @@ def plain(text):
 def lines(text):
     """Lines the text takes in the speech box: 16 Chinese letters each, longer lines are broken by the game (seen in the DVD version)."""
     return sum(max(1, -(-len(CODES.sub('', part).encode('cp950', 'replace')) // 32)) for part in text.split('%N'))
+
+
+def chest_box(text):
+    """Width and height of the box of a chest text: 2 for each Chinese letter and for each line. True for all 885 of the original.
+    In a box too narrow the game shows the text again and again and never gives the thing (seen in the DVD version)."""
+    return min(32, max(2, *(len(CODES.sub('', part).encode('cp950', 'replace')) for part in text.split('%N')))), 2 * lines(text)
+
+
+def fits(text, width, height):
+    return 2 * sum(max(1, -(-len(CODES.sub('', part).encode('cp950', 'replace')) // max(width, 1))) for part in text.split('%N')) <= height
 
 
 def editable(tag):

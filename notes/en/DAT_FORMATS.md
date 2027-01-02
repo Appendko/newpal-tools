@@ -18,11 +18,13 @@ Labels: DATA = checked over the whole file, CODE = read from the DVD program, GA
 | path9, path10 | no scripts in them | done |
 
 ## talk1-8.dat — DATA
-- 0x000-0x1FF: an old DOS program header (MZ), not used. 0x200: 1000 dwords, place of event (number % 1000); number 1000, 2000 ... at 0x11A0. Every offset counts from 0x200. File = number / 1000 rounded up.
+- 0x000-0x1FF: an old DOS program header (MZ); its size field holds the size of the file (bytes in the last block of 512, number of blocks), but the game also runs with a wrong one. 0x200: place of event (number % 1000); number 1000, 2000 ... at 0x11A0. **The table has 701 entries in talk1 and talk4, 1001 in the others**: it ends where the first event begins. In talk1 that is event 100, the start of a new game. A tool that takes its bytes for table entries makes new games stop at map 501 (GAME). Every offset counts from 0x200. File = number / 1000 rounded up.
 - Then commands without gaps: word number (bits 14-15 are marks the game sets while running), then values. Texts are Big5 and end with %Q, nothing is added after it.
 - Lists: 20, 169, 109, 116 carry a count; 23, 24, 63 end with the word FF00; 41, 87, 203 are jump lists ending with FF00FF00; 133 ends with 0.
 - Check: all 8 files read to the last byte, 107,646 commands, 135 different ones used (the program knows 246). 4,880 of 4,892 jumps land on a command.
-- 12 table slots of unused numbers point into the middle of a command.
+- No table entry points into the middle of a command (the 12 named here before were bytes behind the short tables).
+- 90 = text of a chest: person, frame, width, height, text. Width = 2 for each Chinese letter, height = 2 for each line (all 885, DATA). Too narrow: the text comes again and again and the thing is never given (GAME).
+- 182 = give money, big number (only in the Steam version: 30,000 in event 612, DATA).
 - 7, 8, 9, 80, 104 set options for the NEXT text only. 8 = closes by itself after that many frames (GAME).
 - 1024 ... 1025 = do several commands in the same frame (CODE).
 - 52 = colour: from r g b to r g b in n frames (-30 = black), 53 waits for it. 67 = wait in milliseconds (CODE: compared with the clock of the main frame).
@@ -235,3 +237,4 @@ Possible. A copy of 鹿茸 under the unused number 3028 and a copy of 御劍術 
 - New game: a chest of map 498 turned into 紫蓉 (look 415, event 2308) stands where the file says and opens her talk.
 - Look, movement and direction must have a picture together. Look 415 with movement 25 stops the game at the map's entrance: window "Act Err(Misc:newRoleInit)", "設定錯誤 GUID[5] act[415] qq[25] dir[0]".
 - Changed but not checked: music of map 1, name of map 66.
+- 引路蜂 (3901) is used up when it leads the party out (map 325 to 88: 1 to 0, GAME). When there is no way out the program gives one back (0x4484A6, CODE; count unchanged in GAME).

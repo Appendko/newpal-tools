@@ -47,6 +47,7 @@ looked at, edited, saved as a mod file, installed and restored.
 - Confirmed by the user: starting skills and the fixed 飛龍探雲手 stay (the game is built on stealing); money to steal is not needed.
 - 包袱, decided by the user (different from v7): 500 文, 手卷, 引路蜂, 驅魔香, 十里香, 金蠶王, 煉蠱皿 (for 生鏽鐵劍). New lines by the user for 李逍遙 (flag 1537 off) and 林月如 (flag 1537 on); one of them is shown. Both seen on the DVD screen.
 - 引路蜂 is never used up (v7 left it used up). The program gives one back when it finds no way out (0x4484A6), so there the count grows by one; therefore it cannot be sold. Seen: map 325 to 88 keeps the count.
+- Rule number 2 since the fix of the event tables (2027-01-02): version 1 (303ac4b) could not start a new game and had chests that never gave a thing with a longer name.
 - How it is kept: a layer between the original files and the edits (`Changes.ground`); the mod file holds only seed, strength, groups, rule number and a check number.
 
 ## Not promised

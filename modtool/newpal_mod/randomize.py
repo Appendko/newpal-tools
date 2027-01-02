@@ -10,7 +10,7 @@ from . import names, story
 from .files import Database, Field
 from .random_tables import EGGS, OFFSET, POOL, RANK, SHOPS, SOLD, SPELLS
 
-RULES = 1                       # goes up when the same seed would give another game
+RULES = 2                       # goes up when the same seed would give another game
 STRENGTHS = ('mild', 'normal', 'wild')
 GROUPS = {'fights': '戰鬥裡的怪物', 'drops': '偷到和掉落的東西', 'levels': '打怪沒有經驗，用金蠶王升級（一隻升 3 級）',
           'shops': '商店和價格', 'equipment': '裝備的能力', 'medicine': '藥和食物的效果', 'brewing': '煉蠱',
