@@ -1,4 +1,7 @@
 # New PAL .dat formats
+
+[繁體中文](zh-TW/DAT_FORMATS.md)
+
 Labels: DATA = checked over the whole file, CODE = read from the DVD program, GAME = seen in the running game, GUESS.
 
 ## State
@@ -128,7 +131,7 @@ Checked: sell bit = has a price in 247 of 252, throw bit = has a throw script in
 glevel 200000 + 100 * hero + level: what the level adds.
 
 ### Script fields known so far (tag 20xx)
-01 run record | 0B who, number, amount: change a value | 11 who, status, on/off | 13 show/hide side | 14 place of an enemy or hero | 15 kind of hit, amount | 18 test, round, record: at a round | 1A steal | 1E op, variable, value (0 set, 1 add, 2 subtract, 3 multiply, 4 divide, 5 rest, 6 random below value, 10+n read number n of a fighter) | 1F test (0 divisible, 1 less, 2 more, 3 equal), variable, value | 22 is it this person | 24, 25 move, change look | 29-35 speech box | 41 thing or money | 45 hero learns spell | 4D-4F, 53 combining tables | 05 enemy, place | 7FF2F036 music.
+01 run record | 0B who, number, amount: change a value | 11 who, status, on/off | 13 switch a mark on/off (see "One fight, step by step") | 14 place of an enemy or hero | 15 kind of hit, amount | 18 test, round, record: at a round | 1A steal | 1E op, variable, value (0 set, 1 add, 2 subtract, 3 multiply, 4 divide, 5 rest, 6 random below value, 10+n read number n of a fighter) | 1F test (0 divisible, 1 less, 2 more, 3 equal), variable, value | 22 is it this person | 24, 25 move, change look | 29-35 speech box | 41 thing or money | 45 hero learns spell | 4D-4F, 53 combining tables | 05 enemy, place | 7FF2F036 music.
 Of 86 kinds 30 have a name; the others only their size and the function that runs them.
 
 ### One fight, step by step (2027-01-02, DATA over all 397 fights 2001-2851; CODE where noted)

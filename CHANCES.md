@@ -1,5 +1,7 @@
 # New PAL: every chance that matters in play
 
+[繁體中文](zh-TW/CHANCES.md)
+
 DVD version, 2027-01-01. CODE = read from the program, DATA = read from the .dat scripts, GAME = also seen in the running copy.
 "身法 difference" = the actor's minus the target's. Percentages already include the off-by-one of the program.
 
@@ -60,7 +62,7 @@ The 身法 difference decides. **Equal 身法: nothing happens at all** (the scr
 | 幻蠱 | 90 % | 0 | 49 % (same slip) |
 | 化屍水 (kills) | 70 % | 0 | 30 % |
 | 赤蠍粉, 毒龍砂, 蜂巢 | 70 %, speed does not matter | | |
-DATA; 忘魂花 GAME. Some monsters are immune (slimes to sleep and hold; 39 listed ones, mostly bosses, to the strong poisons and 化屍水): read, not tried.
+DATA; 忘魂花 GAME. Some monsters are immune (黏怪 and some others to sleep and hold; 39 listed ones, mostly bosses, to the strong poisons and 化屍水): read, not tried.
 
 ## Status spells
 One try only: each of these scripts ends after its first roll.
@@ -151,4 +153,4 @@ Numbers of the heroes were written into memory (speed, full HP and MP, 60 of the
 - Drops after a win: the rule fits (2027-01-02). First test, 36 of 76 against about 45, was wrong: monsters were set to 1 HP, and a monster with few HP may flee (number 101), which drops nothing. Snakes 194-198 flee at 20 %, 204-208 at 10 %. With fleeing off (number 101 = -1; 0 is not enough, 1 HP of 210 counts as 0 %): **27 of 52, rule 30.8 +- 3.5**. Together with a run at limit 0: 43 of 81, rule 47.3 +- 4.4. Still a little low, within chance.
 
 ## Not tested in the game
-All rows without GAME. The sleep spells, 奪魂, guarding, covering and level-ups are only read.
+All rows without GAME. The sleep spells, 奪魂, guarding and covering are only read.

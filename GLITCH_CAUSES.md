@@ -1,4 +1,7 @@
 # Why the New PAL glitches work (2027-01-01)
+
+[繁體中文](zh-TW/GLITCH_CAUSES.md)
+
 Version: DVD Palgame.exe, tested in a running copy of the game. "Steam has the same" means the data files were compared, not that it was played there.
 Labels: GAME = measured in the running game; DATA = read from the .dat files; READ or CODE = seen in the program only; GUESS = not proven; FITS = the code explains what runners describe; OPEN = not explained.
 Sources: a PTT post by a runner, the 2:43:15 route (speedrunnote.blogspot.com, 2019-10), the 3:22:57 notes (Bahamut 2417/38476).
