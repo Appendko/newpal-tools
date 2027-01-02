@@ -183,6 +183,8 @@ Compared with the table of the chiuinan page (mix.htm): 39 of 39 named recipes. 
 ### Monsters in fights (2027-01-01, DATA)
 Script field 2005 (enemy, place): the enemy number is a copy. The record in gmon is number // 10 * 10 + 4 (194-198 are all monster 194). All 378 numbers used fit; 0, 1, 2 are places of the party.
 
+Talk files: the game reads 0x8000 bytes from the start of an event or jump target (CODE, 0x445BA7). The longest original stretch without an end or jump has 18,157 bytes.
+
 ## maps.dat (2027-01-02) — DATA; names of flags DATA by comparison with SWD3
 How the names were found: SWD3's MAPS.DAT has the same structure, and the Steam version of SWD3 has the same tables as Lua text with names. 1,371 people and 345 maps were compared. New PAL itself was not used to prove each flag.
 After the 0x200 header: 25 dwords, place of each part (from 0x200).
@@ -202,6 +204,12 @@ Flags, same in all 1,371: 1000 picture runs in a loop, 0100 shadow, 4000 can be 
 
 **Map (7 words):** map, picture number, effects, basic speed (always 4), time per picture (8, some 6 or 15), random fight group (0 everywhere), map group (15 everywhere).
 Effects, same in all 345: 8000 clear update, 4000 clouds, 1000 birds, 0800 heat, 0200 weak sight, 0100 snow. Low 4 bits = direction of shadows (104 of 108). In New PAL: heat on 224-228, 271, 272, 276, 298, 299, 353, 798, 799; snow on 187, 191-194, 832; no clouds, birds or weak sight.
+
+## New items and spells — GAME (2027-01-02, DVD)
+Possible. A copy of 鹿茸 under the unused number 3028 and a copy of 御劍術 under 6408, with new names, were added and given by an event. Both show in the menus and stay after saving and loading; the spell was cast in a fight (10 MP). Using a new item for its effect and equipping a new one were not tried.
+- Record at the end of gitem.dat / gmagic.dat, and one more entry (group, tag, number, place, file) in the same group of GeIndex.dat, with its count + 1. The order of the entries does not matter.
+- Items also need a picture: all_item.act has one slot of 44 bytes for every number from 3000 (the slot's number stands at 0x0C + 44 × (number - 3000), at the end of the slot). Unused numbers have empty slots. Copying another item's slot with the new number gives the new item that picture. Without it the game crashes when the bag is opened (0x45C08F).
+- Free numbers between 3000 and 4400: most of them.
 
 ## gmap.dat — DATA + CODE
 265 records, one per map. A field with 7 numbers = rectangle x1 y1 x2 y2 + 3 backgrounds; with 3 numbers = the rest of the map. The game takes one of the three with equal chance (0x4B35A0). Background numbers are 15001-15070.

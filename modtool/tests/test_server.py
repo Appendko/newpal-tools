@@ -36,6 +36,12 @@ class Server(unittest.TestCase):
         self.ask('set', key='person:200011', place=f['place'], value=1, new=100); self.assertTrue(one('person:200011', '增加：最大 HP')['bad'])
         for new, bad in (('一' * 5, False), ('一' * 6, True)):
             f = one('thing:6401', '名字'); self.ask('set', key='thing:6401', place=f['place'], value=None, new=new); self.assertEqual(one('thing:6401', '名字')['bad'], bad)
+    def test_steps(self):
+        self.ask('open', folder=self.dir); key = 'event:2308'; rows = lambda: self.ask('record', key=key)['steps']['rows']; old = rows(); self.assertEqual(len(old), 7)
+        self.assertTrue(self.ask('addstep', key=key, index=1, step=['say', '第一句'])['ok']); self.assertEqual(rows()[2]['words'], '說話：第一句'); self.assertTrue(self.ask('movestep', key=key, index=2, up=False)['ok']); self.assertEqual(rows()[3]['words'], '說話：第一句')
+        self.assertTrue(self.ask('setstep', key=key, index=3, step=['say', '第二句'])['ok']); self.assertTrue(self.ask('dropstep', key=key, index=2)['ok']); self.assertEqual([r['words'] for r in rows()][2], '說話：第二句'); self.assertEqual(self.ask('edits')['rows'][0]['type'], 'plan')
+        for bad in (dict(index=0), dict(index=99), dict(index=True), dict(index=-1)): self.assertFalse(self.ask('dropstep', key=key, **bad)['ok'], bad)
+        self.assertEqual(self.ask('install')['written'], ['talk3.dat']); self.assertEqual(self.ask('open', folder=self.dir)['count'], 1); self.ask('undo', key=key, place=None, value='plan'); self.assertEqual(rows(), old); self.ask('restore')
     def test_text_limits(self):
         self.ask('open', folder=self.dir)
         for key, most in (('thing:3101', 39), ('thing:6401', 42)):

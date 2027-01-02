@@ -11,7 +11,12 @@
 1. DONE 2027-01-02, seen in the game (DVD). **Words and gifts**: new group 劇情 (one row per event, with its first words; search by words), new group 寶物 (every 128: thing and count; "得到…" follows by itself). Files talk1-8.dat.
 2. DONE 2027-01-02, seen in the game (DVD). **Fights, shops and money in the story**: 777 (which fight, which shop, or a battle script that gives something); 30 / 31 / 33 between 779 (0,0) and 779 (0,1) = money given, paid, and the check before paying. The amount is a signed number of 16 bits: 32767 is the most.
 3. DONE 2027-01-02, seen in the game (DVD, new game). **People and events on maps**: `newpal_mod/places.py`, maps.dat. Records have a fixed size, so edits are in place. Keys `role:<number>` (unique) and `scene:<map>`. Saves keep their own people: an edit shows only in a new game. Look + movement + direction must be a set the original uses (error window otherwise); people posed by the story (command 10) get a warning, since the tool does not check each pose there. Not offered: other map, new people.
-4. **Order of commands**: add, remove, move commands. Last, because mistakes here can lock the story.
+4. DONE 2027-01-02, seen in the game (DVD; moving an old step only checked in the files). **Order of steps**: `newpal_mod/steps.py`. Only whole units move (speech with portrait, notice, 得到…, money, shop, sound, wait). Everything else is the skeleton and stays complete and in order. A gap between two skeleton commands is open (ground of the speeches shown), closed, or takes nothing. New units close and open the ground themselves.
+   - Limit: the game reads 0x8000 bytes from the start of an event or jump target (0x445BA7), so a stretch without an end or jump may not grow above 0x7000. Longest original: 18,157.
+   - Not offered: choices, flags, walking, portraits for new speeches, new events.
+
+## Later idea: new items and spells (tried by hand 2027-01-02, works)
+A new number needs a record in gitem.dat / gmagic.dat, an entry in GeIndex.dat, and for items a picture entry in all_item.act. See DAT_FORMATS.md. Would mean changing one more file (all_item.act) and letting the tool add records.
 
 ## Rules
 - New module `newpal_mod/story.py`, no other module knows the layout of talk files. Same undo, mod file, install, backup as the .dat records.

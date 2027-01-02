@@ -86,6 +86,32 @@ def _jumps(number, at, size):
     return [at + size - 4] if number in (23, 24) else []
 
 
+def split(raw):
+    """Bytes of several commands, one by one."""
+    at, out = 0, []
+    while at < len(raw):
+        _, size = _size(raw, at)
+        out.append(raw[at:at + size])
+        at += size
+    return out
+
+
+def meaning(data, at, number, size, money):
+    """(tag, value) of a command. money: does variable 0 hold the money now?"""
+    tag, value = MARK + (number if number != 0xFFFF else STOP), ()
+    if number in TEXT:
+        value = data[at + TEXT[number]:at + size - 2].decode('cp950', 'replace')
+    elif number in AMOUNTS:
+        value = struct.unpack_from('<2H', data, at + 2)
+        if money and value[0] == 0:
+            tag = MONEY + number
+    elif number == START_FIGHT:
+        value = struct.unpack_from('<H', data, at + 2)
+    elif number not in COUNTED and number != 0xFFFF and not len(_jumps(number, at, size)):
+        value = struct.unpack_from('<%dh' % (size // 2 - 1), data, at + 2)
+    return tag, value
+
+
 class File:
     """One talk file: data and its commands [(at, number, size)]."""
 
@@ -105,15 +131,37 @@ class File:
         if at != len(data):
             raise BadStory('a story file is cut off')
 
-    def rebuild(self, changed, amounts=()):
-        """Bytes of the file with {at: new bytes of that command, } and {at: new bytes right after the command number}."""
-        if not changed and not amounts:
+    def command(self, at):
+        return self.data[at:at + _size(self.data, at)[1]]
+
+    def targets(self):
+        """Places a jump leads to; for one that leads into the middle of a command, the place of that command."""
+        places = [at for at, _, _ in self.commands]
+        found = (struct.unpack_from('<I', self.data, p)[0] + START for at, number, size in self.commands for p in _jumps(number, at, size))
+        return {places[bisect.bisect_right(places, t) - 1] for t in found if self.first <= t < len(self.data)}
+
+    def rebuild(self, changed, amounts=(), orders=()):
+        """Bytes of the file with {at: new bytes of that command}, {at: new bytes right after the command number} and
+        orders {at of an event's first command: (at of its last, [at of an old command, or bytes of a new one])}."""
+        if not changed and not amounts and not orders:
             return self.data
         old, out, new = self.data, bytearray(self.data[:self.first]), {}
         places = [at for at, _, _ in self.commands]
-        for at, _, size in self.commands:
-            new[at] = len(out)
-            out += changed.get(at, old[at:at + size])
+        sizes, wanted, todo, until = {at: size for at, _, size in self.commands}, [], [], -1
+        for at in places:
+            if at in orders:
+                until, items = orders[at]
+                todo += items
+            elif at > until:
+                todo.append(at)
+        for item in todo:
+            if isinstance(item, bytes):
+                wanted.append(_size(item, 0)[0])
+                out += item
+                continue
+            new[item] = len(out)
+            out += changed.get(item, old[item:item + sizes[item]])
+            wanted.append(_size(old, item)[0])
 
         def move(target):
             """A few jumps of the original lead into the middle of a command or nowhere: they stay as wrong as they were."""
@@ -124,11 +172,13 @@ class File:
         for n in self.starts:
             struct.pack_into('<I', out, START + 4 * n, move(self.starts[n] - START))
         for at, number, size in self.commands:
-            for place in _jumps(number, at, size) if at not in changed else ():
+            for place in _jumps(number, at, size) if at in new and at not in changed else ():
                 struct.pack_into('<I', out, new[at] + place - at, move(struct.unpack_from('<I', old, place)[0]))
         for at in amounts:
+            if at not in new:
+                continue
             out[new[at] + 2:new[at] + 2 + len(amounts[at])] = amounts[at]
-        if [c[1] for c in File(bytes(out)).commands] != [c[1] for c in self.commands]:
+        if [c[1] for c in File(bytes(out)).commands] != wanted:
             raise BadStory('the changed story file reads differently')
         return bytes(out)
 
@@ -150,23 +200,13 @@ class Story:
             for at, number, size in file.commands:
                 while turn + 1 < len(places) and at >= places[turn + 1]:
                     turn, money = turn + 1, False
-                tag, value = MARK + (number if number != 0xFFFF else STOP), ()
-                if number in TEXT:
-                    value = file.data[at + TEXT[number]:at + size - 2].decode('cp950', 'replace')
-                elif number in AMOUNTS:
-                    value = struct.unpack_from('<2H', file.data, at + 2)
-                    if money and value[0] == 0:
-                        tag = MONEY + number
-                elif number not in COUNTED and number != 0xFFFF and not len(_jumps(number, at, size)):
-                    value = struct.unpack_from('<%dh' % (size // 2 - 1), file.data, at + 2)
+                tag, value = meaning(file.data, at, number, size, money)
                 if number == PURSE:         # (0, 0) money into variable 0, (0, 1) back
                     money = value == (0, 0)
-                elif number == START_FIGHT:
-                    value = struct.unpack_from('<H', file.data, at + 2)
                 self.events.setdefault(first[places[max(turn, 0)]], []).append((tag, value, name, at))
 
-    def build(self, changed):
-        """{file name: bytes}. changed: {event number: [value of every command, in order]}"""
+    def build(self, changed, orders=()):
+        """{file name: bytes}. changed: {event number: [value of every original command]}, orders: {event number: [(its place from 1 or None, bytes)]}"""
         new, amounts = {name: {} for name in NAMES}, {name: {} for name in NAMES}
         for event, values in changed.items():
             for (tag, old, name, at), value in zip(self.events[event], values):
@@ -183,7 +223,11 @@ class Story:
                     amounts[name][at] = struct.pack('<2H', *value)
                 else:
                     raise BadStory('command %X cannot be changed' % tag)
-        return {name: file.rebuild(new[name], amounts[name]) for name, file in self.files.items()}
+        moved = {name: {} for name in NAMES}
+        for event in orders:
+            commands = self.events[event]
+            moved[commands[0][2]][commands[0][3]] = commands[-1][3], [raw if place is None else commands[place - 1][3] for place, raw in orders[event]]
+        return {name: file.rebuild(new[name], amounts[name], moved[name]) for name, file in self.files.items()}
 
 
 def plain(text):

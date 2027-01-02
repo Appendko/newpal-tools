@@ -8,7 +8,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import install, links, lists, names, places, story
+from . import install, links, lists, names, places, steps, story
 from .changes import BadChange, Changes
 from .files import BadFile, Database
 
@@ -71,7 +71,7 @@ class App:
         for key, record in changes.base.records.items():
             if group == 'gift' and record.kind == 'event':
                 self._gift_row(rows, key, record, key in edited, text)
-            elif group == 'event' and record.kind == 'event' and not any(story.editable(f.tag) for f in record.fields):
+            elif group == 'event' and record.kind == 'event' and text != str(record.number) and not any(story.editable(f.tag) for f in record.fields):
                 continue
             elif (changes.list_kinds.get(key) if group in ('shop', 'fight') else names.group(record)) == group:
                 name = self._name(key)
@@ -119,7 +119,7 @@ class App:
         for place, other, why in links.outgoing(changes.record(key)):
             if other in changes.base.records:
                 places.setdefault(other, {'key': other, 'name': self._name(other), 'why': why})
-        return {'key': key, 'number': record.number, 'group': changes.list_kinds.get(key) or names.group(record), 'name': self._name(key), 'list': self._list(key), 'bits': names.bits(record), 'fields': fields,
+        return {'key': key, 'number': record.number, 'group': changes.list_kinds.get(key) or names.group(record), 'name': self._name(key), 'list': self._list(key), 'steps': self._steps(key), 'bits': names.bits(record), 'fields': fields,
                 'users': users, 'uses': list(places.values()), 'hits': self._hits(record)}
 
     def _role_note(self, record, place):
@@ -135,6 +135,79 @@ class App:
         if word in (places.X, places.Y) and words[places.PATH]:
             return '這個人會照路線走，改位置可能沒有用', False
         return None
+
+    def _steps(self, key):
+        """The event in order: one row for every unit. add: may something new come after it?"""
+        changes = self.changes
+        if not key.startswith('event:'):
+            return None
+        plan, record, rows = changes.plan(key), changes.record(key, grown=False), []
+        for state, entry, block, _ in changes.steps.layout(key, plan):
+            if block is None:
+                rows.append({'kind': entry[0], 'new': entry, 'words': changes.step_words(entry), 'add': True})
+                continue
+            words = []
+            for place in range(block.first, block.last + 1):
+                field = record.fields[place]
+                number = changes.steps.number(field)
+                if isinstance(field.value, str):
+                    words.append(story.plain(field.value))
+                elif number == story.GIFT:
+                    words.append('%s × %d' % (changes.name('thing:%d' % field.value[0]), field.value[1]))
+                elif number == story.START_FIGHT:
+                    words.append(self._name('script:%d' % field.value[0]))
+                elif number == story.GET and block.kind:
+                    words.append('%d 錢' % field.value[1])
+                elif block.kind in ('wait', 'sound'):
+                    words.append('%d%s' % (field.value[0], ' 毫秒' if block.kind == 'wait' else ''))
+                elif number == 58 and field.value[2] == steps.GROUND:
+                    words.append('打開對話框')
+                elif not block.kind and block.first == block.last:
+                    words.append(names.describe(record, place)[0][1] + '　' + ' '.join(map(str, field.value)))
+            if not block.kind and block.first != block.last:
+                words = ['選項：' + words[0]] if words else ['收起對話框']
+            rows.append({'kind': block.kind, 'words': (steps.NEW[block.kind] + '：' if block.kind else '') + '　'.join(words), 'add': state is not None})
+        return {'rows': rows, 'edited': key in changes.plans, 'kinds': steps.NEW, 'sounds': sorted(changes.steps.sounds)}
+
+    def _plan(self, key, index):
+        plan = self._need().plan(key)
+        if type(index) is not int or not 0 <= index < len(plan):
+            raise BadChange('沒有這個步驟')
+        return plan
+
+    def addstep(self, key, index, step):
+        """A new unit after the row with this number."""
+        plan = self._plan(key, index)
+        plan.insert(index + 1, step)
+        self.changes.set_plan(key, plan)
+        return self._edited()
+
+    def setstep(self, key, index, step):
+        plan = self._plan(key, index)
+        if type(plan[index]) is not list:
+            raise BadChange('原版的步驟請在下面修改')
+        plan[index] = step
+        self.changes.set_plan(key, plan)
+        return self._edited()
+
+    def dropstep(self, key, index):
+        plan = self._plan(key, index)
+        del plan[index]
+        self.changes.set_plan(key, plan)
+        return self._edited()
+
+    def movestep(self, key, index, up):
+        """To the next place in this direction where it may stand."""
+        plan, rule = self._plan(key, index), self.changes.steps
+        entry = plan.pop(index)
+        if type(entry) is int and rule.problem(key, plan):
+            raise BadChange(rule.problem(key, plan))
+        for place in (range(index - 1, -1, -1) if up else range(index + 1, len(plan) + 1)):
+            new = plan[:place] + [entry] + plan[place:]
+            if rule.problem(key, new) is None:
+                self.changes.set_plan(key, new)
+                return {**self._edited(), 'index': place}
+        raise BadChange('這個方向沒有可以放的位置')
 
     def _list(self, key):
         changes = self.changes

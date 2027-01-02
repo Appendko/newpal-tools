@@ -5,7 +5,7 @@ Lists that may grow (what a shop sells, the monsters of a fight) are kept apart:
 """
 import json
 
-from . import lists, names, places, story
+from . import lists, names, places, steps, story
 from .files import BadFile, Database
 
 FORMAT = 'newpal-mod'
@@ -20,17 +20,19 @@ class BadChange(Exception):
 class Changes:
     def __init__(self, database):
         self.base = database
-        self.edits, self.lists = {}, {}
+        self.edits, self.lists, self.plans = {}, {}, {}     # plans: {event key: order of its steps}, see steps.py
+        self.steps = steps.Steps(database)
+        self.steps.name = lambda thing: self.name('thing:%d' % thing)
         self.reader = lists.Lists(database)
         self.list_kinds = {k: kind for k, kind in ((k, self.reader.kind(r)) for k, r in database.records.items()) if kind}
         self.about = {'name': '', 'author': '', 'note': ''}
 
     # --- reading
     def count(self):
-        return len(self.edits) + len(self.lists)
+        return len(self.edits) + len(self.lists) + len(self.plans)
 
     def edited(self):
-        return {key for key, _, _ in self.edits} | set(self.lists)
+        return {key for key, _, _ in self.edits} | set(self.lists) | set(self.plans)
 
     def record(self, key, grown=True):
         """The record with the edits in it. grown=False: without the changed list, so that every field keeps its place."""
@@ -48,6 +50,8 @@ class Changes:
                     field.value = tuple(numbers)
         if grown and key in self.lists:
             record = self.reader.write(record, self.lists[key])
+        if grown and key in self.plans:
+            record = self.steps.write(record, self.plans[key])
         return record
 
     def records(self):
@@ -212,6 +216,8 @@ class Changes:
     def undo(self, key, place, value):
         if value == 'list':
             self.lists.pop(key, None)
+        elif value == 'plan':
+            self.plans.pop(key, None)
         else:
             if key.startswith('role:') and place - 1 in (places.LOOK, places.MOVE, places.FACE):     # these three only fit together
                 for word in (places.LOOK, places.MOVE, places.FACE):
@@ -225,6 +231,83 @@ class Changes:
     def clear(self):
         self.edits.clear()
         self.lists.clear()
+        self.plans.clear()
+
+    # --- steps of an event
+    def plan(self, key):
+        return [list(e) if isinstance(e, list) else e for e in self.plans.get(key) or self.steps.original(key)]
+
+    def check_step(self, step):
+        """A new unit: [kind, values...]"""
+        kind, values = step[0] if step else None, step[1:]
+        if kind not in steps.NEW or len(values) != (2 if kind == 'give' else 1):
+            raise BadChange('步驟的內容不對')
+        if kind in ('say', 'notice'):
+            if not isinstance(values[0], str) or not values[0].strip():
+                raise BadChange('文字不能是空的')
+            if '%B' in values[0]:
+                raise BadChange('%B 是選項，不能用在新的步驟')
+            self._check_story(values[0])
+            if story.lines(values[0]) > (story.MOST_LINES if kind == 'say' else 1):
+                raise BadChange('文字太長：說話最多 %d 行，訊息最多 1 行（16 個中文字）' % story.MOST_LINES)
+            return
+        if any(type(v) is not int for v in values):
+            raise BadChange('要填整數')
+        new = values[0]
+        if kind == 'give':
+            other = self.base.records.get('thing:%d' % new)
+            if other is None or names.group(other) != 'item' or not self.name(other.key):
+                raise BadChange('沒有編號 %d 的道具' % new)
+            if not 1 <= values[1] <= 99:
+                raise BadChange('數量要在 1 到 99 之間')
+        elif kind == 'money' and not 1 <= new <= story.MOST_MONEY:
+            raise BadChange('錢要在 1 到 %d 之間' % story.MOST_MONEY)
+        elif kind in ('fight', 'shop') and self.list_kinds.get('script:%d' % new) != kind:
+            raise BadChange('沒有第 %d %s' % (new, '場戰鬥' if kind == 'fight' else '間商店'))
+        elif kind == 'wait' and not 1 <= new <= 10000:
+            raise BadChange('時間要在 1 到 10000 毫秒之間')
+        elif kind == 'sound' and new not in self.steps.sounds:
+            raise BadChange('原版的劇情沒有用過音效 %d' % new)
+
+    def set_plan(self, key, plan):
+        record = self.base.records.get(key)
+        if record is None or record.kind != 'event':
+            raise BadChange('這筆資料沒有步驟')
+        problem = self.steps.problem(key, plan)
+        for step in plan if problem is None or type(plan) is list else ():
+            if type(step) is list:
+                self.check_step(step)
+        if problem is None:
+            problem = self.steps.too_long(key, plan)
+        if problem:
+            raise BadChange(problem)
+        if plan == self.steps.original(key):
+            self.plans.pop(key, None)
+        else:
+            self.plans[key] = [list(e) if isinstance(e, list) else e for e in plan]
+
+    def step_words(self, step):
+        """A new unit in words."""
+        kind, value = step[0], step[1]
+        if kind in ('say', 'notice'):
+            words = story.plain(value)
+        elif kind == 'give':
+            words = '%s × %d' % (self.name('thing:%d' % value), step[2])
+        else:
+            words = {'money': '%d 錢', 'wait': '%d 毫秒'}.get(kind, '%d') % value
+        return '%s：%s' % (steps.NEW[kind], words)
+
+    def plan_words(self, key):
+        plan, old = self.plans[key], self.steps.original(key)
+        mine, out = [e for e in plan if type(e) is int], []
+        added, gone = [self.step_words(e) for e in plan if type(e) is list], len(old) - len(mine)
+        if added:
+            out.append('加上 ' + '、'.join(added[:4]) + ('…共 %d 個' % len(added) if len(added) > 4 else ''))
+        if gone:
+            out.append('拿掉 %d 個步驟' % gone)
+        if mine != sorted(mine):
+            out.append('換了順序')
+        return '；'.join(out)
 
     # --- lists
     def entries(self, key, original=False):
@@ -285,15 +368,18 @@ class Changes:
             out.append({'key': key, 'place': None, 'value': 'list', 'name': self.name(key), 'type': 'list',
                         'label': '賣的東西' if self.list_kinds[key] == 'shop' else '怪物',
                         'old': self.in_words(key, self.entries(key, original=True)), 'new': self.in_words(key, self.lists[key])})
+        for key in sorted(self.plans, key=order.get):
+            out.append({'key': key, 'place': None, 'value': 'plan', 'name': self.name(key), 'type': 'plan', 'label': '步驟', 'old': '原本的順序', 'new': self.plan_words(key)})
         return out
 
     # --- mod file
     def to_json(self):
         rows = [{'record': key, 'field': place, 'value': value, 'what': '%s：%s' % (self.name(key), self._meaning(key, place, value)[1][1]),
                  'old': self.original(key, place, value), 'new': new}
-                for key, place, value, new in ((r['key'], r['place'], r['value'], self.edits[(r['key'], r['place'], r['value'])]) for r in self.listing() if r['type'] != 'list')]
+                for key, place, value, new in ((r['key'], r['place'], r['value'], self.edits[(r['key'], r['place'], r['value'])]) for r in self.listing() if r['type'] not in ('list', 'plan'))]
         rows += [{'record': key, 'list': self.list_kinds[key], 'what': self.name(key), 'old': self.entries(key, original=True), 'new': new}
                  for key, new in self.lists.items()]
+        rows += [{'record': key, 'plan': new, 'old': self.steps.print(key), 'what': self.name(key)} for key, new in self.plans.items()]
         return json.dumps({'format': FORMAT, 'version': VERSION, **self.about, 'changes': rows}, ensure_ascii=False, indent=1)
 
     def load_json(self, text):
@@ -310,6 +396,15 @@ class Changes:
         for row in data['changes']:
             what = row.get('what', '?') if isinstance(row, dict) else '?'
             try:
+                if 'plan' in row:
+                    key, new = row['record'], row['plan']
+                    if 'event:' not in key or key not in self.base.records or self.steps.print(key) != row['old']:
+                        raise BadChange('原本的步驟不同')
+                    before = self.plans.get(key)
+                    self.set_plan(key, new)
+                    if before is not None and before != new:
+                        problems.append('%s：蓋掉了先前的修改' % what)
+                    continue
                 if 'list' in row:
                     key, old, new = row['record'], row['old'], row['new']
                     if self.list_kinds.get(key) != row['list']:

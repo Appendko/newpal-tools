@@ -46,10 +46,11 @@ def decode(raw):
 
 class Record:
     """kind ('thing', 'person', 'script', 'map'), number, file number, fields."""
-    __slots__ = ('kind', 'number', 'file', 'fields')
+    __slots__ = ('kind', 'number', 'file', 'fields', 'before', 'order')
 
     def __init__(self, kind, number, file, fields):
         self.kind, self.number, self.file, self.fields = kind, number, file, fields
+        self.before = self.order = None      # an event with another order: its fields in the old order, and the new order (steps.py)
 
     @property
     def key(self):
@@ -220,7 +221,8 @@ class Database:
         """Bytes of every file, with the records of `replaced` {key: Record} in place of ours."""
         replaced = replaced or {}
         try:
-            talks = self.story.build({r.number: [f.value for f in r.fields[1:]] for r in replaced.values() if r.kind == 'event'})
+            events = [r for r in replaced.values() if r.kind == 'event']
+            talks = self.story.build({r.number: [f.value for f in (r.before or r.fields)[1:]] for r in events}, {r.number: r.order for r in events if r.order})
         except story.BadStory as error:
             raise BadFile(str(error))
         for record in replaced.values():

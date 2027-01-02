@@ -273,4 +273,61 @@ class Maps(unittest.TestCase):
             with self.assertRaises(files.BadFile): files.Database({**RAW, 'maps.dat': bad})
 
 
+class Steps(unittest.TestCase):
+    """Adding, removing and moving the steps of an event. Event 2308 = 紫蓉: start, ground, speech, ground off, wait, shop, end."""
+    SAY = ['say', '%C6測試：%N%C5你好']
+    def setUp(self): self.c = changes.Changes(DB); self.s = self.c.steps
+    def events(self): return [k for k, r in DB.records.items() if r.kind == 'event']
+    def where(self, key):
+        """for every jump and every event of a file: the command it leads to, told by its bytes without jumps and its number among equal ones"""
+        import struct
+        from newpal_mod import story
+        out = {}
+        for name, f in key.story.files.items():
+            place = {at: n for n, (at, _, _) in enumerate(f.commands)}
+            out[name] = [[f.commands[place[struct.unpack_from('<I', f.data, p)[0] + story.START]][1:] if struct.unpack_from('<I', f.data, p)[0] + story.START in place else None for p in story._jumps(number, at, size)] for at, number, size in f.commands if len(story._jumps(number, at, size))]
+        return out
+    def test_original_order_is_allowed_everywhere(self):
+        for key in self.events():
+            plan = self.s.original(key); self.assertIsNone(self.s.problem(key, plan), key); self.assertIsNone(self.s.too_long(key, plan), key)
+            self.assertEqual([p for p, _ in self.s.order(key, plan)], list(range(1, len(DB.records[key].fields))), key)
+    def test_new_steps_in_every_place(self):
+        added = 0
+        for key in self.events()[::3]:
+            new, n = [], 0
+            for state, entry, block, _ in self.s.layout(key, self.s.original(key)):
+                new.append(entry)
+                if state and n < 30: new.append([self.SAY, ['give', 3101, 2], ['notice', '你好'], ['money', 5], ['wait', 100]][n % 5]); n += 1
+            if n: self.c.set_plan(key, new); added += n
+        out = self.c.build(); self.assertGreater(added, 5000); self.assertEqual([n for n in RAW if out[n] != RAW[n] and not n.startswith('talk')], [])
+        new = files.Database(out); self.assertEqual(self.where(new), self.where(DB)); self.assertEqual({k: r.fields[-1].tag for k, r in new.records.items() if r.kind == 'event'}, {k: r.fields[-1].tag for k, r in DB.records.items() if r.kind == 'event'})
+        other = changes.Changes(DB); self.assertEqual(other.load_json(self.c.to_json()), []); self.assertEqual(other.plans, self.c.plans); self.c.clear(); self.assertEqual(self.c.build(), RAW)
+    def test_everything_loose_taken_out(self):
+        for key in self.events():
+            blocks = self.s.read(key)[0]
+            if any(b.kind for b in blocks): self.c.set_plan(key, [b.first for b in blocks if b.kind is None])
+        self.assertEqual(self.where(files.Database(self.c.build())), self.where(DB))
+    def test_the_skeleton_is_safe(self):
+        key = 'event:2308'; p = self.s.original(key); self.assertEqual([b.kind for b in self.s.read(key)[0]], [None, None, 'say', None, None, 'shop', None])
+        for bad in (p[1:], p[:-1], [p[1], p[0]] + p[2:], p + [self.SAY], [self.SAY] + p, p + [p[2]], p + [999], [p[0], p[2], p[1]] + p[3:], 'x', p[:1] + [['say']] + p[1:], p[:1] + [['say', '選%B 是 .']] + p[1:], p[:1] + [['give', 99999, 1]] + p[1:],
+                    p[:1] + [['give', 3101, 0]] + p[1:], p[:1] + [['money', 40000]] + p[1:], p[:1] + [['fight', 58015]] + p[1:], p[:1] + [['sound', 31999]] + p[1:], p[:1] + [['wait', True]] + p[1:], p[:1] + [[]] + p[1:], p[:1] + [['notice', '字' * 17]] + p[1:]):
+            with self.assertRaises(changes.BadChange, msg=bad): self.c.set_plan(key, bad)
+        self.assertEqual(self.c.plans, {}); ask = 'event:592'; self.assertFalse(any(b.kind for b in self.s.read(ask)[0][:6]))
+    def test_edit_and_plan_together(self):
+        key = 'event:2308'; p = self.s.original(key); place = next(n for n, f in enumerate(DB.records[key].fields) if f.tag & 0xFFF == 4 and isinstance(f.value, str))
+        self.c.set(key, place, None, '%C6紫蓉：%N%C5改過的字'); self.c.set_plan(key, p[:1] + [self.SAY] + p[1:]); texts = [f.value for f in files.Database(self.c.build()).records[key].fields if isinstance(f.value, str)]
+        self.assertEqual(texts, [self.SAY[1], '%C6紫蓉：%N%C5改過的字']); self.c.set_plan(key, p[:2] + p[3:]); self.assertEqual([f.value for f in files.Database(self.c.build()).records[key].fields if isinstance(f.value, str)], [])
+        self.c.undo(key, None, 'plan'); self.assertEqual(self.c.count(), 1)
+    def test_too_long(self):
+        """the game reads 32 KB at once"""
+        with self.assertRaises(changes.BadChange): self.c.set_plan('event:2308', self.s.original('event:2308')[:1] + [self.SAY] * 61 + self.s.original('event:2308')[1:])
+        big = ['say', '%N'.join(['字' * 16] * 6)]
+        from newpal_mod import steps
+        before, steps.RUN = steps.RUN, 500
+        try:
+            p = self.s.original('event:2308')
+            with self.assertRaises(changes.BadChange): self.c.set_plan('event:2308', p[:1] + [big] * 5 + p[1:])
+        finally: steps.RUN = before
+
+
 if __name__ == '__main__': unittest.main()
