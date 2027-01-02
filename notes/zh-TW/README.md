@@ -5,6 +5,7 @@
 | 想知道什麼 | 看哪一頁 |
 |---|---|
 | 傷害、逃跑、偷竊、成長、煉蠱皿怎麼算？glitch 為什麼會發生？（先看這頁） | [MECHANICS.md](MECHANICS.md) |
+| 每個按鍵做什麼，包括說明書沒寫的 | [KEYS.md](KEYS.md) |
 | 每個 glitch 的詳細原因、測試方法和記憶體位址 | [GLITCH_CAUSES.md](GLITCH_CAUSES.md) |
 | 所有機率和公式，包括煉蠱皿順序表 | [CHANCES.md](CHANCES.md) |
 | 驅魔香、十里香、99 個上限、賣東西 | [FINDINGS.md](FINDINGS.md) |

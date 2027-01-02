@@ -12,4 +12,4 @@
 
 The last three also contain things that were only read from the program or the files. Labels in the text say what was tested in the game and what was only read.
 
-The overview for players, [MECHANICS.md](../zh-TW/MECHANICS.md), is in Chinese only.
+In Chinese only: the overview for players, [MECHANICS.md](../zh-TW/MECHANICS.md), and the list of keys, [KEYS.md](../zh-TW/KEYS.md).

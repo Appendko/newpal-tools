@@ -1,0 +1,292 @@
+"""The local web page. Answers only on this PC, and only to the page it opened itself."""
+import json
+import os
+import secrets
+import subprocess
+import sys
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import install, links, names
+from .changes import BadChange, Changes
+from .files import BadFile, Database
+
+try:
+    from . import formulas
+except ImportError:
+    formulas = None
+
+PAGE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'page', 'index.html')
+GROUPS = [('spell', '法術'), ('item', '道具'), ('monster', '怪物'), ('hero', '主角'), ('level', '升級'), ('script', '腳本')]
+DIALOG = ("import tkinter,tkinter.filedialog as f,sys;r=tkinter.Tk();r.withdraw();r.attributes('-topmost',1);"
+          "sys.stdout.buffer.write((f.askdirectory(title=sys.argv[1]) or '').encode('utf-8'))")
+
+
+class App:
+    """What the page can ask for. Every public method is one request: arguments and answers are plain JSON."""
+
+    def __init__(self):
+        self.folder = self.changes = self.original_files = self._incoming = None
+        self.dirty = False
+
+    def _need(self):
+        if self.changes is None:
+            raise BadChange('請先打開遊戲資料夾')
+        return self.changes
+
+    # --- opening
+    def start(self):
+        return {'groups': GROUPS, 'formulas': formulas is not None, 'damage': names.DAMAGE,
+                'open': self._status() if self.changes else None}
+
+    def choose(self, title='選擇資料夾'):
+        done = subprocess.run([sys.executable, '-c', DIALOG, title], capture_output=True)
+        return {'folder': done.stdout.decode('utf-8')}
+
+    def open(self, folder):
+        place = install.Folder(folder)
+        originals = place.originals()
+        database = Database(originals)
+        changes, problems, state = Changes(database), [], place.state()
+        if state and state.get('mod'):
+            problems = changes.load_json(state['mod'])
+        self.folder, self.changes, self.original_files = place, changes, originals
+        self._incoming, self.dirty = None, False
+        return {**self._status(), 'problems': problems}
+
+    def _status(self):
+        return {'folder': self.folder.path, 'installed': self.folder.state() is not None, 'foreign': self.folder.foreign(),
+                'about': self.changes.about, 'count': len(self.changes.edits), 'dirty': self.dirty}
+
+    def status(self):
+        self._need()
+        return self._status()
+
+    # --- looking
+    def list(self, group, text=''):
+        changes, text = self._need(), text.strip().lower()
+        edited = {key for key, _, _ in changes.edits}
+        rows = []
+        for key, record in changes.base.records.items():
+            if names.group(record) == group:
+                name = self._name(key)
+                if text in name.lower() or text == str(record.number):
+                    rows.append({'key': key, 'number': record.number, 'name': name, 'edited': key in edited})
+        return {'rows': rows[:1000], 'all': len(rows)}
+
+    def record(self, key):
+        changes = self._need()
+        record = changes.record(key)
+        fields = []
+        for place, field in enumerate(record.fields):
+            for value, label, kind, sure, flip in names.describe(record, place):
+                note = names.warning(record, place, value)
+                now = None if value is None and kind is None else field.value if value is None else field.value[value]
+                old = None if now is None else changes.original(key, place, value)
+                raw = '' if isinstance(field.value, str) else ' '.join(map(str, field.value))
+                fields.append({'place': place, 'value': value, 'label': label, 'type': kind, 'sure': sure, 'raw': raw if now is None else '',
+                               'now': -now if flip and now is not None else now, 'old': -old if flip and old is not None else old,
+                               'link': self._link(kind, now), 'note': note and note[0], 'bad': bool(note and note[1])})
+        users = [{'key': k, 'name': self._name(k), 'why': why} for k, why in self._users(key)]
+        places = {}
+        for place, other, why in links.outgoing(record):
+            if other in changes.base.records:
+                places.setdefault(other, {'key': other, 'name': self._name(other), 'why': why})
+        return {'key': key, 'number': record.number, 'group': names.group(record), 'name': self._name(key), 'bits': names.BITS, 'fields': fields,
+                'users': users, 'uses': list(places.values()), 'hits': self._hits(record)}
+
+    def _users(self, key):
+        if self._incoming is None:
+            self._incoming = links.incoming(self.changes.records())
+        return self._incoming.get(key, [])
+
+    def _name(self, key):
+        """A script is named after the first thing, person or other script chain that uses it."""
+        name = self.changes.name(key)
+        if key.startswith('script:'):
+            users = list(dict.fromkeys(self.changes.name(k) for k, _ in self._users(key) if not k.startswith('script:')))
+            if users:
+                name += '（%s%s）' % (users[0], ' 等 %d 個' % len(users) if len(users) > 1 else '')
+        return name
+
+    def _link(self, kind, now):
+        if kind not in ('script', 'thing', 'spell') or now in names.NONE:
+            return None
+        key = ('script:%d' if kind == 'script' else 'thing:%d') % now
+        return {'key': key, 'name': self._name(key)} if key in self.changes.base.records else None
+
+    # --- editing
+    def _edited(self):
+        self._incoming, self.dirty = None, True
+        return {'count': len(self.changes.edits)}
+
+    def set(self, key, place, value, new):
+        changes = self._need()
+        record, meaning = changes._meaning(key, place, value)
+        if meaning[4] and isinstance(new, int):
+            new = -new
+        changes.set(key, place, value, new)
+        return self._edited()
+
+    def undo(self, key, place, value):
+        self._need().undo(key, place, value)
+        return self._edited()
+
+    def clear(self):
+        self._need().clear()
+        return self._edited()
+
+    def about(self, name='', author='', note=''):
+        self._need().about.update(name=str(name)[:100], author=str(author)[:100], note=str(note)[:2000])
+        self.dirty = True
+        return {}
+
+    def edits(self):
+        return {'rows': [{**r, 'name': self._name(r['key'])} for r in self._need().listing()], 'about': self.changes.about}
+
+    # --- files
+    def mod(self):
+        return {'text': self._need().to_json(), 'name': self.changes.about['name'] or 'newpal_mod'}
+
+    def load(self, text):
+        problems = self._need().load_json(text)
+        return {**self._edited(), 'problems': problems, 'about': self.changes.about}
+
+    def install(self):
+        changes = self._need()
+        written = self.folder.install(changes.build(), changes.to_json())
+        self.dirty = False
+        return {**self._status(), 'written': written}
+
+    def restore(self, force=False):
+        self._need()
+        self.folder.restore(force is True)
+        self.dirty = bool(self.changes.edits)
+        return self._status()
+
+    def export(self, folder):
+        changes = self._need()
+        return {'written': install.export(changes.build(), self.original_files, folder, self.folder.path), 'folder': os.path.abspath(folder)}
+
+    # --- prediction
+    def _hits(self, record):
+        """[(script key, damage kind, power)] of the script itself, or of the one used in a fight or by throwing."""
+        if formulas is None:
+            return []
+        starts = [record] if record.kind == 'script' else [
+            self.changes.record('script:%d' % f.value[1]) for f in record.fields[1:]
+            if f.tag & 0xFFFF == 1 and f.value[0] in (2, 4) and 'script:%d' % f.value[1] in self.changes.base.records]
+        seen, found = set(), []
+        while starts and len(seen) < 60:
+            script = starts.pop(0)
+            if script.key in seen:
+                continue
+            seen.add(script.key)
+            for field in script.fields:
+                low = field.tag & 0xFFFF
+                if low == 0x2015 and field.value[0] in names.DAMAGE and field.value[0] != 0:
+                    hit = [script.key, field.value[0], -field.value[1]]
+                    if hit not in found:
+                        found.append(hit)
+                elif low == 0x2001 and 'script:%d' % field.value[0] in self.changes.base.records:
+                    starts.append(self.changes.record('script:%d' % field.value[0]))
+        return found[:12]
+
+    def predict(self, key, strength, spirit, mp, target, defence):
+        """Damage before and after the edits. target: key of a monster; defence: of the hero a monster hits."""
+        changes = self._need()
+        if formulas is None:
+            return {'rows': []}
+
+        def numbers(record):
+            out = {}
+            for field in record.fields[1:]:
+                if field.tag & 0xFFFF == 0x1001 and len(field.value) == 2:
+                    out.setdefault(field.value[0], field.value[1])
+            return out
+
+        record, rows = changes.record(key), []
+        if names.group(record) == 'monster':
+            for kind in (51, 52):
+                old, new = (formulas.damage(kind, 0, numbers(r), {41: defence}) for r in (changes.base.records[key], record))
+                rows.append({'what': names.DAMAGE[kind], 'old': round(old), 'new': round(new), 'tested': kind in formulas.TESTED})
+            return {'rows': rows}
+        actor = {29: strength, 35: spirit, 23: mp}
+        target_old, target_new = numbers(changes.base.records[target]), numbers(changes.record(target))
+        after = self._hits(record)
+        everything, changes.edits = changes.edits, {}
+        try:
+            before = self._hits(changes.base.records[key])
+        finally:
+            changes.edits = everything
+        for n, (script, kind, power) in enumerate(after):
+            new = formulas.damage(kind, power, actor, target_new)
+            old = formulas.damage(before[n][1], before[n][2], actor, target_old) if n < len(before) and before[n][0] == script else None
+            if new is not None:
+                rows.append({'what': names.DAMAGE[kind], 'power': power, 'script': script, 'old': None if old is None else round(old), 'new': round(new), 'tested': kind in formulas.TESTED})
+        return {'rows': rows}
+
+
+class Handler(BaseHTTPRequestHandler):
+    app = key = None
+    lock = threading.Lock()
+
+    def log_message(self, *_):
+        pass
+
+    def _send(self, code, data, kind):
+        self.send_response(code)
+        for name, value in (('Content-Type', kind), ('Content-Length', str(len(data))), ('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'),
+                            ('Referrer-Policy', 'no-referrer'), ('X-Frame-Options', 'DENY'),
+                            ('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'")):
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _ours(self):
+        return self.headers.get('Host') == '127.0.0.1:%d' % self.server.server_port
+
+    def do_GET(self):
+        if not self._ours() or self.path != '/?key=' + self.key:
+            return self._send(404, b'not here', 'text/plain')
+        with open(PAGE, 'rb') as f:
+            self._send(200, f.read(), 'text/html; charset=utf-8')
+
+    def do_POST(self):
+        if not self._ours() or not secrets.compare_digest(self.headers.get('X-Key', ''), self.key):
+            return self._send(403, b'{}', 'application/json')
+        name = self.path[len('/api/'):] if self.path.startswith('/api/') else ''
+        act = getattr(self.app, name, None) if name.isalpha() else None
+        try:
+            size = int(self.headers.get('Content-Length', 0))
+            if act is None or not 0 <= size < 30_000_000:
+                raise BadChange('不明的要求')
+            arguments = json.loads(self.rfile.read(size) or b'{}')
+            with self.lock:
+                answer = {'ok': True, **act(**arguments)}
+        except (BadChange, install.InstallError) as error:
+            answer = {'ok': False, 'error': str(error)}
+        except BadFile as error:
+            answer = {'ok': False, 'error': '檔案內容和預期不同：%s' % error}
+        except Exception as error:      # a mistake in the tool: show it, keep running
+            answer = {'ok': False, 'error': '工具出錯：%s %s' % (type(error).__name__, error)}
+        self._send(200, json.dumps(answer, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+
+
+def serve(port=0, key=None):
+    """(server, address)"""
+    Handler.app, Handler.key = App(), key or secrets.token_urlsafe(16)
+    server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    return server, 'http://127.0.0.1:%d/?key=%s' % (server.server_port, Handler.key)
+
+
+def main():
+    server, address = serve()
+    print('新仙劍修改工具已啟動。用完後按 Ctrl+C，或直接關掉這個視窗。')
+    print('如果瀏覽器沒有自動打開，請開這個網址：\n' + address)
+    webbrowser.open(address)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
