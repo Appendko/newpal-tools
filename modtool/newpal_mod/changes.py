@@ -5,7 +5,7 @@ Lists that may grow (what a shop sells, the monsters of a fight) are kept apart:
 """
 import json
 
-from . import lists, names, places, steps, story
+from . import copies, lists, names, places, steps, story
 from .files import BadFile, Database
 
 FORMAT = 'newpal-mod'
@@ -19,20 +19,85 @@ class BadChange(Exception):
 
 class Changes:
     def __init__(self, database):
-        self.base = database
+        self.root = database
         self.edits, self.lists, self.plans = {}, {}, {}     # plans: {event key: order of its steps}, see steps.py
+        self.copies = {}                                    # new things {number: (old number, number of its picture)}, see copies.py
+        self._stand_on(database)
+        self.about = {'name': '', 'author': '', 'note': ''}
+
+    def _stand_on(self, database):
+        self.base = database
         self.steps = steps.Steps(database)
         self.steps.name = lambda thing: self.name('thing:%d' % thing)
         self.reader = lists.Lists(database)
         self.list_kinds = {k: kind for k, kind in ((k, self.reader.kind(r)) for k, r in database.records.items()) if kind}
-        self.about = {'name': '', 'author': '', 'note': ''}
+
+    # --- new things
+    def _set_copies(self, wanted):
+        self._stand_on(Database(copies.add(self.root.data, wanted)) if wanted else self.root)
+        self.copies = wanted
+
+    def _check_copy(self, number, old, picture):
+        source = self.root.records.get('thing:%s' % old)
+        if type(number) is not int or type(old) is not int or type(picture) is not int or source is None:
+            raise BadChange('沒有這個道具或法術')
+        if names.group(source) == 'item' and not copies.has_picture(self.root.data, picture):
+            raise BadChange('沒有編號 %d 的圖' % picture)
+
+    def copy(self, key):
+        """Make a new thing like this one. Returns its key."""
+        if key not in self.base.records or self.base.records[key].kind != 'thing':
+            raise BadChange('只有道具和法術可以新增')
+        number = self.base.records[key].number
+        old, picture = self.copies.get(number, (number, number))
+        if len(self.copies) >= copies.MOST:
+            raise BadChange('最多新增 %d 個' % copies.MOST)
+        try:
+            new = copies.free(self.base, old)
+        except copies.NoCopy as error:
+            raise BadChange(str(error))
+        self._set_copies({**self.copies, new: (old, picture)})
+        for (owner, place, value), now in list(self.edits.items()):       # a changed thing is copied as it is now
+            if owner == key:
+                if copies.is_weapon(new) and copies.is_who(self.base.records[key].fields[place]):
+                    now &= ~copies.OTHERS
+                self.edits['thing:%d' % new, place, value] = now
+        return 'thing:%d' % new
+
+    def set_picture(self, key, picture):
+        number = self.base.records[key].number if key in self.base.records else None
+        if number not in self.copies or names.group(self.base.records[key]) != 'item':
+            raise BadChange('只有新增的道具可以換圖')
+        self._check_copy(number, self.copies[number][0], picture)
+        self._set_copies({**self.copies, number: (self.copies[number][0], picture)})
+
+    def _used(self, number):
+        """A record whose edits need this new thing, or None."""
+        for (key, place, value), new in self.edits.items():
+            if new == number and key != 'thing:%d' % number and self._meaning(key, place, value)[1][2] in ('thing', 'spell'):
+                return key
+        for key, entries in self.lists.items():
+            if self.list_kinds[key] == 'shop' and number in entries:
+                return key
+        return next((key for key, plan in self.plans.items() for e in plan if type(e) is list and (e[0] == 'give' and e[1] == number or e[0] == 'learn' and e[2] == number)), None)
+
+    def drop_copy(self, key):
+        number = self.base.records[key].number if key in self.base.records else None
+        if number not in self.copies:
+            raise BadChange('這不是新增的')
+        used = self._used(number)
+        if used:
+            raise BadChange('還有地方用到它：%s。請先改掉那裡' % self.name(used))
+        for edit in [e for e in self.edits if e[0] == key]:
+            del self.edits[edit]
+        self._set_copies({n: c for n, c in self.copies.items() if n != number})
 
     # --- reading
     def count(self):
-        return len(self.edits) + len(self.lists) + len(self.plans)
+        return len(self.copies) + len(self.edits) + len(self.lists) + len(self.plans)
 
     def edited(self):
-        return {key for key, _, _ in self.edits} | set(self.lists) | set(self.plans)
+        return {key for key, _, _ in self.edits} | set(self.lists) | set(self.plans) | {'thing:%d' % n for n in self.copies}
 
     def record(self, key, grown=True):
         """The record with the edits in it. grown=False: without the changed list, so that every field keeps its place."""
@@ -108,6 +173,8 @@ class Changes:
             raise BadChange('數字太大')
         if record.kind == 'event' and kind == 'num' and not 1 <= abs(new) <= 99:
             raise BadChange('數量要在 1 到 99 之間')
+        if record.kind == 'thing' and record.number in self.copies and copies.is_weapon(record.number) and copies.is_who(record.fields[place]) and new & copies.OTHERS:
+            raise BadChange('新增的武器只能給李逍遙。別人拿了，戰鬥中會變成李逍遙的樣子')
         if record.kind in ('role', 'scene'):
             self._check_place(key, record.fields[place].tag & 0xFF, kind, new)
             return
@@ -218,6 +285,8 @@ class Changes:
             self.lists.pop(key, None)
         elif value == 'plan':
             self.plans.pop(key, None)
+        elif value == 'copy':
+            self.drop_copy(key)
         else:
             if key.startswith('role:') and place - 1 in (places.LOOK, places.MOVE, places.FACE):     # these three only fit together
                 for word in (places.LOOK, places.MOVE, places.FACE):
@@ -232,6 +301,8 @@ class Changes:
         self.edits.clear()
         self.lists.clear()
         self.plans.clear()
+        if self.copies:
+            self._set_copies({})
 
     # --- steps of an event
     def plan(self, key):
@@ -240,7 +311,7 @@ class Changes:
     def check_step(self, step):
         """A new unit: [kind, values...]"""
         kind, values = step[0] if step else None, step[1:]
-        if kind not in steps.NEW or len(values) != (2 if kind == 'give' else 1):
+        if kind not in steps.NEW or len(values) != (2 if kind in ('give', 'learn') else 1):
             raise BadChange('步驟的內容不對')
         if kind in ('say', 'notice'):
             if not isinstance(values[0], str) or not values[0].strip():
@@ -254,7 +325,13 @@ class Changes:
         if any(type(v) is not int for v in values):
             raise BadChange('要填整數')
         new = values[0]
-        if kind == 'give':
+        if kind == 'learn':
+            other = self.base.records.get('thing:%d' % values[1])
+            if new not in steps.HEROES:
+                raise BadChange('沒有這個主角')
+            if other is None or names.group(other) != 'spell':
+                raise BadChange('%d 不是法術' % values[1])
+        elif kind == 'give':
             other = self.base.records.get('thing:%d' % new)
             if other is None or names.group(other) != 'item' or not self.name(other.key):
                 raise BadChange('沒有編號 %d 的道具' % new)
@@ -293,6 +370,8 @@ class Changes:
             words = story.plain(value)
         elif kind == 'give':
             words = '%s × %d' % (self.name('thing:%d' % value), step[2])
+        elif kind == 'learn':
+            words = '%s：%s' % (steps.HEROES[value], self.name('thing:%d' % step[2]))
         else:
             words = {'money': '%d 錢', 'wait': '%d 毫秒'}.get(kind, '%d') % value
         return '%s：%s' % (steps.NEW[kind], words)
@@ -358,7 +437,8 @@ class Changes:
     def listing(self):
         """Every edit in words, in file order."""
         order = {k: n for n, k in enumerate(self.base.records)}
-        out = []
+        out = [{'key': 'thing:%d' % n, 'place': None, 'value': 'copy', 'name': self.name('thing:%d' % n), 'type': 'copy', 'label': '新增', 'old': '', 'new': '和%s一樣' % self.name('thing:%d' % old)}
+               for n, (old, _) in self.copies.items()]
         for (key, place, value), new in sorted(self.edits.items(), key=lambda e: (order[e[0][0]], e[0][1], e[0][2] or 0)):
             _, (_, label, kind, _, flip) = self._meaning(key, place, value)
             old = self.original(key, place, value)
@@ -376,7 +456,8 @@ class Changes:
     def to_json(self):
         rows = [{'record': key, 'field': place, 'value': value, 'what': '%s：%s' % (self.name(key), self._meaning(key, place, value)[1][1]),
                  'old': self.original(key, place, value), 'new': new}
-                for key, place, value, new in ((r['key'], r['place'], r['value'], self.edits[(r['key'], r['place'], r['value'])]) for r in self.listing() if r['type'] not in ('list', 'plan'))]
+                for key, place, value, new in ((r['key'], r['place'], r['value'], self.edits[(r['key'], r['place'], r['value'])]) for r in self.listing() if r['type'] not in ('list', 'plan', 'copy'))]
+        rows = [{'record': 'thing:%d' % n, 'copy': old, 'picture': picture, 'what': self.name('thing:%d' % n)} for n, (old, picture) in self.copies.items()] + rows
         rows += [{'record': key, 'list': self.list_kinds[key], 'what': self.name(key), 'old': self.entries(key, original=True), 'new': new}
                  for key, new in self.lists.items()]
         rows += [{'record': key, 'plan': new, 'old': self.steps.print(key), 'what': self.name(key)} for key, new in self.plans.items()]
@@ -392,8 +473,23 @@ class Changes:
             raise BadChange('這不是模組檔')
         if data.get('version') != VERSION:
             raise BadChange('這個模組檔的版本太新，請更新工具')
-        problems = []
+        problems, wanted = [], dict(self.copies)
+        for row in [r for r in data['changes'] if isinstance(r, dict) and 'copy' in r]:
+            try:
+                number, old, picture = int(row['record'].split(':')[1]), row['copy'], row['picture']
+                self._check_copy(number, old, picture)
+                if wanted.get(number, (old, picture)) != (old, picture) or number not in wanted and number not in copies.choices(self.root, old):
+                    raise BadChange('編號 %d 不能用' % number)
+                wanted[number] = old, picture
+            except (BadChange, copies.NoCopy) as error:
+                problems.append('%s：%s，已略過' % (row.get('what', '?'), error))
+            except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+                problems.append('%s：內容不完整，已略過' % row.get('what', '?'))
+        if wanted != self.copies:
+            self._set_copies(wanted)
         for row in data['changes']:
+            if isinstance(row, dict) and 'copy' in row:
+                continue
             what = row.get('what', '?') if isinstance(row, dict) else '?'
             try:
                 if 'plan' in row:

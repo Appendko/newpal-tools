@@ -10,7 +10,8 @@ from . import places, story
 
 FILES = ['GFight1', 'GFight2', 'GFight3', 'GFight4', 'ghero', 'gmon', 'glevel', 'gitem', 'gmagic', 'gmap']
 INDEX = 'GeIndex'
-ALL = [f + '.dat' for f in FILES + [INDEX]] + story.NAMES + [places.NAME]
+PICTURES = 'all_item.act'           # only changed for new items (copies.py)
+ALL = [f + '.dat' for f in FILES + [INDEX]] + story.NAMES + [places.NAME, PICTURES]
 END = 0x7F00FFFF
 START = 0x200
 KINDS = {0x0000: 'thing', 0x1000: 'person', 0x2000: 'script', 0x3000: 'map'}
@@ -116,6 +117,7 @@ class Database:
 
     def __init__(self, data):
         """data: {file name with .dat: bytes}"""
+        self.data = data
         self.index = data[INDEX + '.dat']
         self.headers, self.records, self.tags = {}, {}, self._tags()
         starts = self._starts()
@@ -229,7 +231,7 @@ class Database:
             if record.kind == 'role' and tuple(f.value[0] for f in record.fields[1:])[places.LOOK:places.FACE + 1] not in self.places.poses:
                 raise BadFile('人物 %d 的外形、動作和面向合不起來' % record.number)
         words = lambda kind: {r.number: [f.value[0] for f in r.fields[1:]] for r in replaced.values() if r.kind == kind}
-        return {**self._build_records(replaced), **talks, places.NAME: self.places.build(words('role'), words('scene'))}
+        return {**self._build_records(replaced), **talks, PICTURES: self.data[PICTURES], places.NAME: self.places.build(words('role'), words('scene'))}
 
     def _build_records(self, replaced):
         parts = {n: [self.headers[n]] for n in range(len(FILES))}

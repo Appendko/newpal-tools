@@ -15,8 +15,13 @@
    - Limit: the game reads 0x8000 bytes from the start of an event or jump target (0x445BA7), so a stretch without an end or jump may not grow above 0x7000. Longest original: 18,157.
    - Not offered: choices, flags, walking, portraits for new speeches, new events.
 
-## Later idea: new items and spells (tried by hand 2027-01-02, works)
-A new number needs a record in gitem.dat / gmagic.dat, an entry in GeIndex.dat, and for items a picture entry in all_item.act. See DAT_FORMATS.md. Would mean changing one more file (all_item.act) and letting the tool add records.
+## New items and spells (done 2027-01-02, `newpal_mod/copies.py`)
+A new number needs a record in gitem.dat / gmagic.dat, an entry in GeIndex.dat, and for items a picture entry in all_item.act. See DAT_FORMATS.md.
+- `Changes.copies` = {new number: (old number, number of its picture)}. `Changes.root` is the original, `Changes.base` the original plus the new records, so every other check works with new things without knowing about them.
+- The number is chosen by the tool: first in the same block of 50, never in a range that the program reads as worn equipment. A mod file may only use numbers the tool itself could choose.
+- A new weapon is only for 李逍遙 (the class of a weapon comes from its number, and an unknown class is drawn as 李逍遙).
+- A new thing that is still used somewhere cannot be removed.
+- The running game locks all_item.act: looking at a folder must not need it.
 
 ## Rules
 - New module `newpal_mod/story.py`, no other module knows the layout of talk files. Same undo, mod file, install, backup as the .dat records.

@@ -206,10 +206,17 @@ Flags, same in all 1,371: 1000 picture runs in a loop, 0100 shadow, 4000 can be 
 Effects, same in all 345: 8000 clear update, 4000 clouds, 1000 birds, 0800 heat, 0200 weak sight, 0100 snow. Low 4 bits = direction of shadows (104 of 108). In New PAL: heat on 224-228, 271, 272, 276, 298, 299, 353, 798, 799; snow on 187, 191-194, 832; no clouds, birds or weak sight.
 
 ## New items and spells — GAME (2027-01-02, DVD)
-Possible. A copy of 鹿茸 under the unused number 3028 and a copy of 御劍術 under 6408, with new names, were added and given by an event. Both show in the menus and stay after saving and loading; the spell was cast in a fight (10 MP). Using a new item for its effect and equipping a new one were not tried.
+Possible. A copy of 鹿茸 under the unused number 3028 and a copy of 御劍術 under 6408, with new names, were added and given by an event. Both show in the menus and stay after saving and loading; the spell was cast in a fight (10 MP). Later the same day, all seen on the screen: a new medicine (bought in a shop, used in the bag and in a fight: MP 147 to 185 including what the end of the fight gives, the original gives 36), a new sword (worn, attack 105), a new healing spell (HP 223 to 295, the maximum), two heroes taught by an event, kept after saving and loading.
 - Record at the end of gitem.dat / gmagic.dat, and one more entry (group, tag, number, place, file) in the same group of GeIndex.dat, with its count + 1. The order of the entries does not matter.
 - Items also need a picture: all_item.act has one slot of 44 bytes for every number from 3000 (the slot's number stands at 0x0C + 44 × (number - 3000), at the end of the slot). Unused numbers have empty slots. Copying another item's slot with the new number gives the new item that picture. Without it the game crashes when the bag is opened (0x45C08F).
 - Free numbers between 3000 and 4400: most of them.
+- **The number decides what an item is** (CODE): worn on the head 3251-3262, cloak 3201-3210, body 3151-3167, hand 3301-3467, ornament 3051-3075, feet 3101-3113 (0x4ACBF1). Only the hand range has free numbers, so no other new equipment is possible without changing the program.
+- Weapon class (0x4AC0F5): sword 3451-3466, blade 3401-3411 (3410 alone is its own class), staff 3301-3304, whip 3351-3353; everything else has no class. The class chooses the picture in a fight, and with no class everyone gets the picture of 李逍遙 (0x4AC17D). A whip or 3410 hits all enemies (0x4AC074).
+- Items with a use on the map must be 3001-3904 or 3907 (0x4ACBB3). 煉蠱皿 takes only the numbers of the original (0x4AB48D).
+- Some effects ask for one number: 3901, 3904, 3907, 6152, 6153, 6202, 6253, 6301, 6302, 6305, 6355, 6406, 6951. A copy does not have them.
+- Event command 131 (hero, spell) teaches a spell; teaching it again changes nothing (GAME).
+- A save with new things in a game without them (GAME): items are gone from the bag, spells are blank places, but changing the weapon while a missing one is worn crashes the game.
+- The running game keeps all_item.act locked.
 
 ## gmap.dat — DATA + CODE
 265 records, one per map. A field with 7 numbers = rectangle x1 y1 x2 y2 + 3 backgrounds; with 3 numbers = the rest of the map. The game takes one of the three with equal chance (0x4B35A0). Background numbers are 15001-15070.

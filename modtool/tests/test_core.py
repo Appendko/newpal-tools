@@ -97,7 +97,7 @@ class Installing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for n in RAW: put(os.path.join(d, n.lower()), RAW[n])
             before = sorted(os.listdir(d)); f = install.Folder(d); c = changes.Changes(DB); c.set(*POWER, 30)
-            f.install(c.build(), ''); self.assertEqual(sorted(n for n in os.listdir(d) if n.endswith('.dat')), before)
+            f.install(c.build(), ''); self.assertEqual(sorted(n for n in os.listdir(d) if n.endswith(('.dat', '.act'))), before)
             f.restore(); self.assertEqual(sorted(os.listdir(d)), before)
     def test_install_change_restore(self):
         self.assertEqual(self.f.install(self.c.build(), self.c.to_json()), ['GFight1.dat']); self.assertEqual(self.now(), self.c.build()); self.assertEqual(self.f.originals(), RAW)
@@ -328,6 +328,61 @@ class Steps(unittest.TestCase):
             p = self.s.original('event:2308')
             with self.assertRaises(changes.BadChange): self.c.set_plan('event:2308', p[:1] + [big] * 5 + p[1:])
         finally: steps.RUN = before
+
+
+class Copies(unittest.TestCase):
+    """New items and spells."""
+    def setUp(self): self.c = changes.Changes(DB)
+    def name(self, key, text):
+        place = next(n for n, f in enumerate(self.c.base.records[key].fields) if f.tag & 0xFFFF == 0xF000); self.c.set(key, place, None, text); return place
+    def test_every_thing(self):
+        """one copy of everything that may be copied: nothing old changes, and the new one reads back the same"""
+        from newpal_mod import copies
+        wanted, used = {}, set()
+        for r in DB.records.values():
+            if r.kind != 'thing': continue
+            try: free = [n for n in copies.choices(DB, r.number) if n not in used]
+            except copies.NoCopy: self.assertTrue(any(a <= r.number <= b for a, b, _ in copies.WORN) or copies.is_weapon(r.number) and not copies._who(r).value[1] & 0x80, r.number); continue
+            if free: used.add(free[0]); wanted[free[0]] = (r.number, r.number)
+        self.assertGreater(len(wanted), 150); new = files.Database(copies.add(RAW, wanted)); self.assertEqual(set(new.records) - set(DB.records), {'thing:%d' % n for n in wanted})
+        for k, r in DB.records.items(): self.assertEqual([(f.tag, f.value) for f in r.fields], [(f.tag, f.value) for f in new.records[k].fields], k)
+        for n, (old, _) in wanted.items():
+            a, b = DB.records['thing:%d' % old], new.records['thing:%d' % n]; same = lambda r: [(f.tag, f.value) for f in r.fields[1:] if not (copies.is_weapon(n) and copies.is_who(f))]; self.assertEqual(same(a), same(b)); self.assertEqual(b.number, n)
+            if copies.is_weapon(n): self.assertEqual(copies._who(b).value[1] & 0xF8, 0x80)
+            if a.file != copies.SPELL_FILE: self.assertTrue(copies.has_picture(new.data, n)); self.assertFalse(copies.has_picture(RAW, n))
+    def test_number_ranges(self):
+        from newpal_mod import copies
+        for key in ('thing:3051', 'thing:3101', 'thing:3151', 'thing:3201', 'thing:3251', 'thing:3301', 'thing:3351', 'person:2000', 'nothing'):
+            with self.assertRaises(changes.BadChange, msg=key): self.c.copy(key)
+        for old, low, high in ((3459, 3301, 3467), (3402, 3301, 3467), (4301, 3001, 3904), (6401, 6401, 6450), (6901, 6901, 6950)):
+            key = self.c.copy('thing:%d' % old); new = self.c.base.records[key].number; self.assertTrue(low <= new <= high, (old, new)); self.assertFalse(any(a <= new <= b for a, b, _ in copies.WORN))
+    def test_edit_use_and_remove(self):
+        a = self.c.copy('thing:4301'); self.name(a, '新果子'); s = self.c.copy('thing:6401'); self.name(s, '新劍術'); number, spell = (self.c.base.records[k].number for k in (a, s)); self.c.set_picture(a, 3901)
+        self.c.set_list('script:58015', self.c.entries('script:58015') + [number]); key = 'event:2308'; p = self.c.steps.original(key); self.c.set_plan(key, p[:1] + [['give', number, 2], ['learn', 2000, spell]] + p[1:])
+        out = self.c.build(); new = files.Database(out); self.assertEqual((new.names[a], new.names[s]), ('新果子', '新劍術')); self.assertEqual({n for n in RAW if out[n] != RAW[n]}, {'gitem.dat', 'gmagic.dat', 'GeIndex.dat', 'talk3.dat', files.PICTURES} | {n for n in ('GFight1.dat', 'GFight2.dat', 'GFight3.dat', 'GFight4.dat') if out[n] != RAW[n]})
+        other = changes.Changes(DB); self.assertEqual(other.load_json(self.c.to_json()), []); self.assertEqual(other.copies, self.c.copies); self.assertEqual(other.build(), out); self.assertEqual(other.load_json(self.c.to_json()), [])
+        for k in (a, s):
+            with self.assertRaises(changes.BadChange): self.c.undo(k, None, 'copy')
+        self.assertEqual(self.c.build(), out); self.c.undo(key, None, 'plan'); self.c.undo('script:58015', None, 'list'); self.c.undo(a, None, 'copy'); self.c.undo(s, None, 'copy'); self.assertEqual(self.c.count(), 0); self.assertEqual(self.c.build(), RAW)
+    def test_copy_of_a_changed_thing_and_of_a_copy(self):
+        self.name('thing:4301', '改過的'); a = self.c.copy('thing:4301'); b = self.c.copy(a); self.assertNotEqual(a, b); new = files.Database(self.c.build()); self.assertEqual((new.names[a], new.names[b]), ('改過的', '改過的')); self.c.clear(); self.assertEqual(self.c.build(), RAW)
+    def test_new_weapon_is_only_for_the_leader(self):
+        from newpal_mod import copies
+        place = next(n for n, f in enumerate(DB.records['thing:3459'].fields) if copies.is_who(f)); value = 1; self.c.set('thing:3459', place, value, 0xF3)
+        key = self.c.copy('thing:3459'); self.assertEqual(copies._who(files.Database(self.c.build()).records[key]).value[1], 0x83)
+        for who in (0xA3, 0xC3, 0x93, 0x8B):
+            with self.assertRaises(changes.BadChange): self.c.set(key, place, value, who)
+        self.c.set(key, place, value, 0x82); self.assertEqual(copies._who(files.Database(self.c.build()).records[key]).value[1], 0x82)
+    def test_bad_mod_files(self):
+        import json
+        good = self.c.copy('thing:4301'); text = self.c.to_json(); self.c.clear()
+        for change in ({'copy': 99999}, {'copy': 3101}, {'copy': 'x'}, {'picture': 3999}, {'picture': None}, {'record': 'thing:3101'}, {'record': 'thing:3105'}, {'record': 'thing:4399'}, {'record': 'thing:99999'}, {'record': 'thing:-5'}, {'record': 7}, {'record': 'thing'}):
+            d = json.loads(text); d['changes'][0].update(change); self.assertEqual(len(self.c.load_json(json.dumps(d))), 1, change); self.assertEqual(self.c.copies, {}, change)
+        self.assertEqual(self.c.load_json(text), []); self.assertEqual(list(self.c.copies), [int(good[6:])]); self.assertEqual(self.c.build()[files.PICTURES] == RAW[files.PICTURES], False)
+    def test_learn(self):
+        key = 'event:2308'; p = self.c.steps.original(key)
+        for bad in (['learn', 2009, 6401], ['learn', 2000, 3101], ['learn', 2000, 1], ['learn', 2000], ['learn', '2000', 6401]):
+            with self.assertRaises(changes.BadChange, msg=bad): self.c.set_plan(key, p[:1] + [bad] + p[1:])
 
 
 if __name__ == '__main__': unittest.main()

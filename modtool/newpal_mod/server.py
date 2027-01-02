@@ -8,7 +8,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import install, links, lists, names, places, steps, story
+from . import copies, install, links, lists, names, places, steps, story
 from .changes import BadChange, Changes
 from .files import BadFile, Database
 
@@ -119,7 +119,7 @@ class App:
         for place, other, why in links.outgoing(changes.record(key)):
             if other in changes.base.records:
                 places.setdefault(other, {'key': other, 'name': self._name(other), 'why': why})
-        return {'key': key, 'number': record.number, 'group': changes.list_kinds.get(key) or names.group(record), 'name': self._name(key), 'list': self._list(key), 'steps': self._steps(key), 'bits': names.bits(record), 'fields': fields,
+        return {'key': key, 'number': record.number, 'group': changes.list_kinds.get(key) or names.group(record), 'name': self._name(key), 'list': self._list(key), 'steps': self._steps(key), 'copy': self._copy(record), 'bits': names.bits(record), 'fields': fields,
                 'users': users, 'uses': list(places.values()), 'hits': self._hits(record)}
 
     def _role_note(self, record, place):
@@ -135,6 +135,32 @@ class App:
         if word in (places.X, places.Y) and words[places.PATH]:
             return '這個人會照路線走，改位置可能沒有用', False
         return None
+
+    def _copy(self, record):
+        """May this thing be copied? Is it new, and whose picture has it?"""
+        if record.kind != 'thing':
+            return None
+        changes, spell = self.changes, names.group(record) == 'spell'
+        old, picture = changes.copies.get(record.number, (record.number, None))
+        try:
+            copies.free(changes.base, old)
+            why = ''
+        except copies.NoCopy as error:
+            why = str(error)
+        notes = ['「%s」這個效果寫在程式裡，只認原本的編號，新的不會有' % copies.OWN[old]] if old in copies.OWN else []
+        if not spell:
+            notes.append('新的不能放進煉蠱皿')
+        if 3301 <= old <= 3467:
+            notes.append('新武器只有李逍遙能拿，戰鬥中看起來都是劍' + ('，也不會打全體' if old == 3410 else ''))
+        return {'why': why, 'new': record.number in changes.copies, 'from': changes.name('thing:%d' % old), 'picture': picture if not spell else None, 'notes': notes}
+
+    def copy(self, key):
+        new = self._need().copy(key)
+        return {**self._edited(), 'key': new}
+
+    def picture(self, key, number):
+        self._need().set_picture(key, number)
+        return self._edited()
 
     def _steps(self, key):
         """The event in order: one row for every unit. add: may something new come after it?"""
@@ -167,7 +193,7 @@ class App:
             if not block.kind and block.first != block.last:
                 words = ['選項：' + words[0]] if words else ['收起對話框']
             rows.append({'kind': block.kind, 'words': (steps.NEW[block.kind] + '：' if block.kind else '') + '　'.join(words), 'add': state is not None})
-        return {'rows': rows, 'edited': key in changes.plans, 'kinds': steps.NEW, 'sounds': sorted(changes.steps.sounds)}
+        return {'rows': rows, 'edited': key in changes.plans, 'kinds': steps.NEW, 'heroes': steps.HEROES, 'sounds': sorted(changes.steps.sounds)}
 
     def _plan(self, key, index):
         plan = self._need().plan(key)

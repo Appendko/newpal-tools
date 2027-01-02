@@ -52,6 +52,12 @@ class Server(unittest.TestCase):
         self.ask('open', folder=self.dir); f = next(f for f in self.ask('record', key='thing:3101')['fields'] if f['label'] == '名字')
         for new, ok in (('五個中文字', True), ('ABCDEFGHIJ', True), ('五個中文字a', False), ('六個中文字啊', False)): self.assertEqual(self.ask('set', key='thing:3101', place=f['place'], value=None, new=new)['ok'], ok, new)
         mod = json.loads(self.ask('mod')['text']); text = json.dumps(mod, ensure_ascii=False).replace('ABCDEFGHIJ', 'ABCDEFGHIJK'); self.ask('clear'); r = self.ask('load', text=text); self.assertEqual(len(r['problems']), 1); self.assertEqual(r['count'], 0)
+    def test_new_thing(self):
+        self.ask('open', folder=self.dir); r = self.ask('copy', key='thing:4301'); self.assertTrue(r['ok']); d = self.ask('record', key=r['key']); self.assertTrue(d['copy']['new']); self.assertEqual(d['copy']['picture'], 4301); self.assertTrue(self.ask('picture', key=r['key'], number=3901)['ok'])
+        self.assertIn(r['key'], [x['key'] for x in self.ask('list', group='item', text='')['rows']]); self.assertIn(int(r['key'][6:]), [x['number'] for x in self.ask('choices', kind='shop')['rows']]); self.assertFalse(self.ask('copy', key='thing:3101')['ok']); self.assertIn('鞋子', self.ask('record', key='thing:3101')['copy']['why'])
+        self.assertIn('all_item.act', self.ask('install')['written']); self.assertEqual(self.ask('open', folder=self.dir)['count'], 1); self.assertTrue(self.ask('record', key=r['key'])['copy']['new']); self.ask('undo', key=r['key'], place=None, value='copy'); self.assertEqual(self.ask('edits')['rows'], []); self.ask('restore')
+        for n in files.ALL:
+            with open(os.path.join(self.dir, n), 'rb') as a, open(os.path.join(GAME, n), 'rb') as b: self.assertEqual(a.read(), b.read())
     def test_every_record_opens(self):
         self.ask('open', folder=self.dir); app = server.Handler.app
         for k, r in app.changes.base.records.items():

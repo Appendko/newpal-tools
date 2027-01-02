@@ -11,7 +11,8 @@ import zlib
 from . import story
 from .files import Field, Record
 
-NEW = {'say': '說話', 'notice': '訊息', 'give': '給東西', 'money': '給錢', 'fight': '戰鬥', 'shop': '商店', 'wait': '停一下', 'sound': '音效'}
+NEW = {'say': '說話', 'notice': '訊息', 'give': '給東西', 'money': '給錢', 'fight': '戰鬥', 'shop': '商店', 'wait': '停一下', 'sound': '音效', 'learn': '學會法術'}
+HEROES = {2000: '李逍遙', 2001: '趙靈兒', 2002: '林月如', 2003: '阿奴'}
 OPEN, CLOSED = 'open', 'closed'             # is the blue ground of the speeches on the screen?
 GROUND = 9012                               # its picture
 MOST_NEW = 60
@@ -249,6 +250,8 @@ class Steps:
             thing, count = values
             name = self.name(thing)
             raw = _command(story.GIFT, thing, count) + _command(59, 70) + _notice('得到%s%s' % (name, '' if count == 1 else ' × %d' % count))
+        elif kind == 'learn':
+            raw = _command(131, *values) + _command(59, 70) + _notice('%s學會%s' % (HEROES[values[0]], self.name(values[1])))
         elif kind == 'money':
             raw = (_command(story.PURSE, 0, 0) + _command(story.GET, 0, values[0]) + _command(story.PURSE, 0, 1) + _command(59, 70)
                    + _notice('得到%d文錢' % values[0]))

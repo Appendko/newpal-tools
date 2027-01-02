@@ -12,6 +12,7 @@ For people who edit the game. A randomizer may come later as one more module tha
 | `commands.py` | names of all battle script commands (made from the notes) |
 | `story.py` | texts and gifts of the story files talk1-8.dat |
 | `steps.py` | order of an event: units that may move, gaps where something may be added |
+| `copies.py` | new items and spells: free numbers, new record, index entry, picture |
 | `places.py` | people and maps of maps.dat |
 | `lists.py` | lists that may grow: shops and the monsters of a fight |
 | `links.py` | what uses what |

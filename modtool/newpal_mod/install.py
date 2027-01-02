@@ -93,10 +93,14 @@ class Folder:
         state = self.state()
         if not state:
             return []
-        try:
-            return [n for n in ALL if digest(_read(os.path.join(self.path, n))) not in (state['files'][n], state['originals'][n])]
-        except PermissionError:
-            raise InstallError('檔案被鎖住了。請先關掉遊戲。')
+        found = []
+        for n in ALL:
+            try:
+                if digest(_read(os.path.join(self.path, n))) not in (state['files'][n], state['originals'][n]):
+                    found.append(n)
+            except PermissionError:
+                pass        # the running game keeps some files locked (all_item.act). Looking is still fine; install and restore stop in _unlocked
+        return found
 
     def _unlocked(self):
         for name in ALL:
