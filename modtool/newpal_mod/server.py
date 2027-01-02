@@ -8,7 +8,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import copies, install, links, lists, names, places, steps, story
+from . import copies, install, links, lists, names, places, randomize, steps, story
 from .changes import BadChange, Changes
 from .files import BadFile, Database
 
@@ -37,7 +37,7 @@ class App:
 
     # --- opening
     def start(self):
-        return {'groups': GROUPS, 'formulas': formulas is not None, 'damage': names.DAMAGE,
+        return {'groups': GROUPS, 'random': list(randomize.GROUPS.items()), 'formulas': formulas is not None, 'damage': names.DAMAGE,
                 'open': self._status() if self.changes else None}
 
     def choose(self, title='選擇資料夾'):
@@ -321,13 +321,26 @@ class App:
         self._need().clear()
         return self._edited()
 
+    # --- random game
+    def randomize(self, seed, strength, groups):
+        problems = self._need().set_random({'seed': seed, 'strength': strength, 'groups': groups})
+        return {**self._edited(), 'problems': problems, 'changed': len(self.changes.told)}
+
+    def random(self):
+        """The settings now, or a fresh seed."""
+        now = self._need().random
+        return {'now': now, 'seed': now['seed'] if now else secrets.token_hex(4)}
+
+    def spoilers(self):
+        return {'rows': [{'group': g, 'where': w, 'old': a, 'new': b} for g, w, a, b in self._need().told]}
+
     def about(self, name='', author='', note=''):
         self._need().about.update(name=str(name)[:100], author=str(author)[:100], note=str(note)[:2000])
         self.dirty = True
         return {}
 
     def edits(self):
-        return {'rows': [{**r, 'name': self._name(r['key'])} for r in self._need().listing()], 'about': self.changes.about}
+        return {'rows': [{**r, 'name': r['name'] if r['key'] == 'random' else self._name(r['key'])} for r in self._need().listing()], 'about': self.changes.about}
 
     # --- files
     def mod(self):

@@ -5,7 +5,7 @@ Lists that may grow (what a shop sells, the monsters of a fight) are kept apart:
 """
 import json
 
-from . import copies, lists, names, places, steps, story
+from . import copies, lists, names, places, randomize, steps, story
 from .files import BadFile, Database
 
 FORMAT = 'newpal-mod'
@@ -19,7 +19,8 @@ class BadChange(Exception):
 
 class Changes:
     def __init__(self, database):
-        self.root = database
+        self.root = self.ground = database                  # ground: the original, or the random game made from it
+        self.random, self.told = None, []                   # settings of the randomizer, and what it did; see randomize.py
         self.edits, self.lists, self.plans = {}, {}, {}     # plans: {event key: order of its steps}, see steps.py
         self.copies = {}                                    # new things {number: (old number, number of its picture)}, see copies.py
         self._stand_on(database)
@@ -34,11 +35,36 @@ class Changes:
 
     # --- new things
     def _set_copies(self, wanted):
-        self._stand_on(Database(copies.add(self.root.data, wanted)) if wanted else self.root)
+        self._stand_on(Database(copies.add(self.ground.data, wanted)) if wanted else self.ground)
         self.copies = wanted
 
+    # --- the random game under all edits
+    def set_random(self, wanted, check=None):
+        """Make another random game (None: the original again). The edits are made again on top. Returns the problems."""
+        if wanted is not None:
+            try:
+                if wanted.get('rules', randomize.RULES) != randomize.RULES:
+                    raise BadChange('這個種子是用另一版的規則做的，請用同一版的工具')
+                wanted = randomize.settings(wanted.get('seed'), wanted.get('strength'), wanted.get('groups'))
+            except randomize.BadSettings as error:
+                raise BadChange(str(error))
+            if randomize.is_random(self.root):
+                raise BadChange('這套檔案已經用別的工具隨機過了（怪物沒有經驗值）。請先換回原始檔')
+        mine, self.random = None, None
+        if self.count():
+            mine = self.to_json()
+        self.clear()
+        self.ground, self.told, problems = self.root, [], []
+        if wanted is not None:
+            self.ground, self.told, made = randomize.apply(self.root, wanted)
+            self.random = {**wanted, 'check': made}
+            if check is not None and check != made:
+                problems.append('隨機：同一個種子在這套檔案做出的遊戲和作者的不同（遊戲版本不一樣？）')
+        self._stand_on(self.ground)
+        return problems + (self.load_json(mine) if mine else [])
+
     def _check_copy(self, number, old, picture):
-        source = self.root.records.get('thing:%s' % old)
+        source = self.ground.records.get('thing:%s' % old)
         if type(number) is not int or type(old) is not int or type(picture) is not int or source is None:
             raise BadChange('沒有這個道具或法術')
         if names.group(source) == 'item' and not copies.has_picture(self.root.data, picture):
@@ -94,7 +120,7 @@ class Changes:
 
     # --- reading
     def count(self):
-        return len(self.copies) + len(self.edits) + len(self.lists) + len(self.plans)
+        return (self.random is not None) + len(self.copies) + len(self.edits) + len(self.lists) + len(self.plans)
 
     def edited(self):
         return {key for key, _, _ in self.edits} | set(self.lists) | set(self.plans) | {'thing:%d' % n for n in self.copies}
@@ -287,6 +313,8 @@ class Changes:
             self.plans.pop(key, None)
         elif value == 'copy':
             self.drop_copy(key)
+        elif value == 'random':
+            self.set_random(None)
         else:
             if key.startswith('role:') and place - 1 in (places.LOOK, places.MOVE, places.FACE):     # these three only fit together
                 for word in (places.LOOK, places.MOVE, places.FACE):
@@ -301,7 +329,8 @@ class Changes:
         self.edits.clear()
         self.lists.clear()
         self.plans.clear()
-        if self.copies:
+        if self.copies or self.random:
+            self.random, self.told, self.ground = None, [], self.root
             self._set_copies({})
 
     # --- steps of an event
@@ -437,7 +466,8 @@ class Changes:
     def listing(self):
         """Every edit in words, in file order."""
         order = {k: n for n, k in enumerate(self.base.records)}
-        out = [{'key': 'thing:%d' % n, 'place': None, 'value': 'copy', 'name': self.name('thing:%d' % n), 'type': 'copy', 'label': '新增', 'old': '', 'new': '和%s一樣' % self.name('thing:%d' % old)}
+        out = [{'key': 'random', 'place': None, 'value': 'random', 'name': '隨機', 'type': 'random', 'label': '種子', 'old': '原版', 'new': self.random['seed']}] if self.random else []
+        out += [{'key': 'thing:%d' % n, 'place': None, 'value': 'copy', 'name': self.name('thing:%d' % n), 'type': 'copy', 'label': '新增', 'old': '', 'new': '和%s一樣' % self.name('thing:%d' % old)}
                for n, (old, _) in self.copies.items()]
         for (key, place, value), new in sorted(self.edits.items(), key=lambda e: (order[e[0][0]], e[0][1], e[0][2] or 0)):
             _, (_, label, kind, _, flip) = self._meaning(key, place, value)
@@ -456,8 +486,10 @@ class Changes:
     def to_json(self):
         rows = [{'record': key, 'field': place, 'value': value, 'what': '%s：%s' % (self.name(key), self._meaning(key, place, value)[1][1]),
                  'old': self.original(key, place, value), 'new': new}
-                for key, place, value, new in ((r['key'], r['place'], r['value'], self.edits[(r['key'], r['place'], r['value'])]) for r in self.listing() if r['type'] not in ('list', 'plan', 'copy'))]
+                for key, place, value, new in ((r['key'], r['place'], r['value'], self.edits[(r['key'], r['place'], r['value'])]) for r in self.listing() if r['type'] not in ('list', 'plan', 'copy', 'random'))]
         rows = [{'record': 'thing:%d' % n, 'copy': old, 'picture': picture, 'what': self.name('thing:%d' % n)} for n, (old, picture) in self.copies.items()] + rows
+        if self.random:
+            rows.insert(0, {'random': self.random, 'what': '隨機：種子 %s' % self.random['seed']})
         rows += [{'record': key, 'list': self.list_kinds[key], 'what': self.name(key), 'old': self.entries(key, original=True), 'new': new}
                  for key, new in self.lists.items()]
         rows += [{'record': key, 'plan': new, 'old': self.steps.print(key), 'what': self.name(key)} for key, new in self.plans.items()]
@@ -473,12 +505,20 @@ class Changes:
             raise BadChange('這不是模組檔')
         if data.get('version') != VERSION:
             raise BadChange('這個模組檔的版本太新，請更新工具')
-        problems, wanted = [], dict(self.copies)
+        problems = []
+        for row in [r for r in data['changes'] if isinstance(r, dict) and 'random' in r]:
+            try:
+                if not isinstance(row['random'], dict):
+                    raise BadChange('內容不完整')
+                problems += self.set_random({k: v for k, v in row['random'].items() if k != 'check'}, row['random'].get('check'))
+            except BadChange as error:
+                problems.append('隨機：%s，已略過' % error)
+        wanted = dict(self.copies)
         for row in [r for r in data['changes'] if isinstance(r, dict) and 'copy' in r]:
             try:
                 number, old, picture = int(row['record'].split(':')[1]), row['copy'], row['picture']
                 self._check_copy(number, old, picture)
-                if wanted.get(number, (old, picture)) != (old, picture) or number not in wanted and number not in copies.choices(self.root, old):
+                if wanted.get(number, (old, picture)) != (old, picture) or number not in wanted and number not in copies.choices(self.ground, old):
                     raise BadChange('編號 %d 不能用' % number)
                 wanted[number] = old, picture
             except (BadChange, copies.NoCopy) as error:
@@ -488,7 +528,7 @@ class Changes:
         if wanted != self.copies:
             self._set_copies(wanted)
         for row in data['changes']:
-            if isinstance(row, dict) and 'copy' in row:
+            if isinstance(row, dict) and ('copy' in row or 'random' in row):
                 continue
             what = row.get('what', '?') if isinstance(row, dict) else '?'
             try:
