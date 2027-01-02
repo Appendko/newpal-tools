@@ -10,13 +10,15 @@ SPELL_FILE = 8
 WEAPONS = (3301, 3467)
 WORN = [(3251, 3262, '帽子'), (3201, 3210, '披風'), (3151, 3167, '衣服'), (3051, 3075, '飾品'), (3101, 3113, '鞋子')]      # full: no number is left
 WHO, LEADER, OTHERS = 8, 0x80, 0x78    # field "who can use it". In a fight anyone with a new weapon is drawn as 李逍遙 (0x4AC17D), so only he may have it
-MAP_USE = 3904                          # items with a script for the map work up to this number
+MAP_USE, MAP_ONE = 3904, 3907            # items up to here, and this one, act on the map at once; all others ask who gets them (0x4ACBB3)
+# these act before everyone else in a fight: 5000 is added to 身法 for the order of the round (0x4ABEF3)
+QUICK = [(6901, 6905), (6851, 6852), (6751, 6753), (6701, 6703), (6201, 6203), (4401, 4409), (4351, 4359), (4251, 4254), (4301, 4307), (4201, 4211), (3951, 3959)]
 EMPTY = (0, 61439, 65535)
 SLOT, FIRST, NUMBER = 44, 3000, 0x0C    # all_item.act: one slot for every number from 3000; the number stands at the end of the slot
-LAST = 4399
+LAST = 4450
 MOST = 100
 # only the old number has what the program adds for it
-OWN = {3010: '釣魚', 3901: '引路', 3904: '驅魔', 3907: '回到地面', 6152: '用錢攻擊', 6153: '用錢攻擊', 6202: '逃跑', 6253: '要有酒，而且只能用 9 次', 6301: '要有蠱', 6302: '要有蠱',
+OWN = {3010: '釣魚', 3901: '引路', 3904: '驅魔', 3905: '收妖', 3906: '煉蠱', 3907: '回到地面', 6152: '用錢攻擊', 6153: '用錢攻擊', 6202: '逃跑', 6253: '要有酒，而且只能用 9 次', 6301: '要有蠱', 6302: '要有蠱',
        6305: '要有蠱', 6355: '要拿鞭子', 6406: '特別的動作', 6951: '使用條件'}
 
 
@@ -40,6 +42,14 @@ def is_weapon(number):
     return WEAPONS[0] <= number <= WEAPONS[1]
 
 
+def is_quick(number):
+    return any(a <= number <= b for a, b in QUICK)
+
+
+def acts_on_map(number):
+    return number <= MAP_USE or number == MAP_ONE
+
+
 def has_picture(data, number):
     return FIRST < number <= LAST and struct.unpack_from('<I', data[files.PICTURES], _slot(number) + SLOT - 4)[0] == number
 
@@ -60,9 +70,9 @@ def choices(database, number):
                 raise NoCopy('只有李逍遙能拿的武器可以新增。別人拿新武器，戰鬥中會變成李逍遙的樣子')
             places = [n for n in block if n in weapons] + list(weapons)
         else:
-            on_map = any(f.tag & 0xFFFF == 1 and f.value[0] == 1 and f.value[1] not in EMPTY for f in record.fields)
-            bad = lambda n: n in weapons or any(a <= n <= b for a, b, _ in WORN) or on_map and n > MAP_USE
-            places = [n for n in list(block) + list(range(3806, 3851)) + list(range(3628, 3651)) if not bad(n)]
+            used_on_map = any(f.tag & 0xFFFF == 1 and f.value[0] == 1 and f.value[1] not in EMPTY for f in record.fields)
+            bad = lambda n: n in weapons or any(a <= n <= b for a, b, _ in WORN) or used_on_map and acts_on_map(n) != acts_on_map(number)
+            places = [n for n in list(block) + list(range(3806, 3851)) + list(range(3628, 3651)) + list(range(4308, 4351)) + list(range(4410, LAST + 1)) if not bad(n)]
     data = database.data[files.PICTURES]
     return [n for n in dict.fromkeys(places) if n not in used and (record.file == SPELL_FILE or not any(data[_slot(n):_slot(n) + SLOT]))]
 

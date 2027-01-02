@@ -19,6 +19,7 @@
 A new number needs a record in gitem.dat / gmagic.dat, an entry in GeIndex.dat, and for items a picture entry in all_item.act. See DAT_FORMATS.md.
 - `Changes.copies` = {new number: (old number, number of its picture)}. `Changes.root` is the original, `Changes.base` the original plus the new records, so every other check works with new things without knowing about them.
 - The number is chosen by the tool: first in the same block of 50, never in a range that the program reads as worn equipment. A mod file may only use numbers the tool itself could choose.
+- An item that is used on the map stays on its side of the line between "acts at once" (3001-3904, 3907) and "asks who gets it" (all others). Found on Steam's screen after the first version had it wrong.
 - A new weapon is only for 李逍遙 (the class of a weapon comes from its number, and an unknown class is drawn as 李逍遙).
 - A new thing that is still used somewhere cannot be removed.
 - The running game locks all_item.act: looking at a folder must not need it.

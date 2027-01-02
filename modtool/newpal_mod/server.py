@@ -148,6 +148,8 @@ class App:
         except copies.NoCopy as error:
             why = str(error)
         notes = ['「%s」這個效果寫在程式裡，只認原本的編號，新的不會有' % copies.OWN[old]] if old in copies.OWN else []
+        if copies.is_quick(old):
+            notes.append('在戰鬥中，原本的會搶在所有人前面行動；新的照身法排順序')
         if not spell:
             notes.append('新的不能放進煉蠱皿')
         if 3301 <= old <= 3467:

@@ -348,13 +348,14 @@ class Copies(unittest.TestCase):
         for k, r in DB.records.items(): self.assertEqual([(f.tag, f.value) for f in r.fields], [(f.tag, f.value) for f in new.records[k].fields], k)
         for n, (old, _) in wanted.items():
             a, b = DB.records['thing:%d' % old], new.records['thing:%d' % n]; same = lambda r: [(f.tag, f.value) for f in r.fields[1:] if not (copies.is_weapon(n) and copies.is_who(f))]; self.assertEqual(same(a), same(b)); self.assertEqual(b.number, n)
+            if a.file != copies.SPELL_FILE and any(f.tag & 0xFFFF == 1 and f.value[0] == 1 and f.value[1] not in copies.EMPTY for f in a.fields): self.assertEqual(copies.acts_on_map(n), copies.acts_on_map(old), (old, n))
             if copies.is_weapon(n): self.assertEqual(copies._who(b).value[1] & 0xF8, 0x80)
             if a.file != copies.SPELL_FILE: self.assertTrue(copies.has_picture(new.data, n)); self.assertFalse(copies.has_picture(RAW, n))
     def test_number_ranges(self):
         from newpal_mod import copies
         for key in ('thing:3051', 'thing:3101', 'thing:3151', 'thing:3201', 'thing:3251', 'thing:3301', 'thing:3351', 'person:2000', 'nothing'):
             with self.assertRaises(changes.BadChange, msg=key): self.c.copy(key)
-        for old, low, high in ((3459, 3301, 3467), (3402, 3301, 3467), (4301, 3001, 3904), (6401, 6401, 6450), (6901, 6901, 6950)):
+        for old, low, high in ((3459, 3301, 3467), (3402, 3301, 3467), (4301, 4308, 4350), (4401, 4410, 4450), (3003, 3001, 3904), (3952, 3960, 4000), (6401, 6401, 6450), (6901, 6901, 6950)):
             key = self.c.copy('thing:%d' % old); new = self.c.base.records[key].number; self.assertTrue(low <= new <= high, (old, new)); self.assertFalse(any(a <= new <= b for a, b, _ in copies.WORN))
     def test_edit_use_and_remove(self):
         a = self.c.copy('thing:4301'); self.name(a, '新果子'); s = self.c.copy('thing:6401'); self.name(s, '新劍術'); number, spell = (self.c.base.records[k].number for k in (a, s)); self.c.set_picture(a, 3901)
