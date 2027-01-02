@@ -94,6 +94,7 @@ All GAME, DVD version, HP and some values set in memory, 3 or more tries each. �
 ### Poison plan for bosses
 Every boss of a story fight that is on the list of 39, and 真羅剎鬼婆. Through R 無影毒 takes half of the maximum HP of any of them, all of it with 天罡戰氣 or 血海棠. GAME only for 毒神龍 and 水魔拜月教主; the rest follows from the scripts. A fight that the story ends in its own way (石長老 with 32767 HP, for example) was not tried. If 乾坤一擲 is the plan: HP / 10000 throws with both effects, so 4 for the last boss.
 Supply: 煉蠱皿, one egg per step: 三屍蠱 + 雞蛋 = 鶴頂紅, + 雞蛋 = 孔雀膽, + 雞蛋 = 血海棠, + 雞蛋 = 斷腸草, + 雞蛋 = 金蠶蠱, + 雞蛋 = 無影毒 (DATA, by the calculator; either order).
+The other way: + 十里香 goes one step down. 無影毒 -> 金蠶蠱 -> 斷腸草 -> 血海棠, three 十里香 (GAME, made several times).
 
 | Boss | Number | HP | 身法 | Fight | Strong poison thrown |
 |---|---|---|---|---|---|

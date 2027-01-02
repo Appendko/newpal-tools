@@ -56,7 +56,11 @@ At the end of each round every fighter's command and target are copied to "last 
 - With 天罡戰氣 on, 無影毒 used on himself takes all his HP: item and death in one step.
 - **What he wears can spoil it (GAME):** 壽葫蘆 gives 20 HP each round even to somebody who is down, so he stands up again. 七彩玉靈芝 turns poison into HP and did the same for 阿奴.
 - Used this way the strong poisons skip the roll and the list of immune monsters: see [CHANCES.md](CHANCES.md).
-- Players report that the stored command lasts into the next fight, so it can be prepared on a weak monster. Not tried.
+- **The stored command lasts into the next fight** (GAME, DVD version). The user must still be down when the first fight ends: a teammate finishes it. If he is revived first and gets any command, even defend, that one replaces the poison (GAME). Players report that it is also lost by saving and loading.
+- Two at once (GAME): 李逍遙 stored 血海棠 and 趙靈兒 無影毒; the next dragon, 8250 HP, fell in the first round to the two R. Three at once is reported by players for the 菜刀婆婆 fight; not tried.
+- **Quick way to fall in one round** (GAME, 3 of 3): he uses 血海棠 on himself, then somebody slower uses 無影毒 on him. Doubled, it takes all his HP.
+- He must not defend in that round: defend halves 無影毒 (GAME, once: 2502 of 10008 instead of 5004).
+- One R makes the rest of the party repeat as well.
 - Control: the same with a harmless item and no death kept the old target (himself).
 
 ### Esc crash in 大衛魔術 and at the start of a fight — GAME
